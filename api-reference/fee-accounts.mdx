@@ -1,0 +1,229 @@
+---
+title: 'Fee account management API endpoints'
+description: 'Add, modify, and delete fee accounts per proxy port. Fee accounts redirect a configurable percentage of mining hashrate to a designated wallet and pool.'
+---
+
+Each proxy port can have multiple fee accounts configured. Fee accounts define where a percentage of mining hashrate is redirected — to a different wallet, pool, or worker name. When a proxy has fee accounts enabled, the system periodically redirects a share of mining work to the configured fee destination while remaining transparent to the connected miners.
+
+<Note>
+  A single proxy port can have multiple fee accounts active simultaneously. Each account is identified by its `pay_name` (fee worker name). You can use this to split fees across multiple wallets or pools.
+</Note>
+
+---
+
+### `POST /api/feeAccountAdd/:queryPort`
+
+Adds a fee account to the specified proxy port.
+
+**Auth:** Admin
+
+**Path parameters**
+
+<ParamField path="queryPort" type="string" required>
+  Port number of the proxy to add a fee account to.
+</ParamField>
+
+**Request body (JSON)**
+
+<ParamField body="pay_pool" type="string" required>
+  Fee pool address where the redirected hashrate is submitted, in `host:port` format.
+</ParamField>
+
+<ParamField body="pay_wallet" type="string" required>
+  Wallet address to receive the fee hashrate.
+</ParamField>
+
+<ParamField body="pay_name" type="string" required>
+  Worker name used for the fee connection. This value is also used to identify the fee account for modification and deletion.
+</ParamField>
+
+<ParamField body="proportion" type="number" required>
+  Fee ratio as a percentage. For example, `1.0` means 1%.
+</ParamField>
+
+<ParamField body="pay_backup_pool" type="string">
+  Backup fee pool address used if the primary fee pool is unreachable.
+</ParamField>
+
+<ParamField body="pay_password" type="string">
+  Pool password for the fee connection, required by some pool operators.
+</ParamField>
+
+<ParamField body="specified_miner_ratio" type="array">
+  Per-miner fee overrides. Each entry applies an independent fee ratio to a specific miner wallet instead of the default `proportion`.
+
+  <Expandable title="specified_miner_ratio fields">
+    <ParamField body="specified_miner_ratio[].wallet" type="string">
+      Miner wallet address to apply the independent fee rate to.
+    </ParamField>
+    <ParamField body="specified_miner_ratio[].point" type="number">
+      Independent fee ratio for this miner, for example `0.5` for 0.5%.
+    </ParamField>
+    <ParamField body="specified_miner_ratio[].fee_sec" type="integer">
+      Fee interval in seconds for this miner.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField body="specified_worker_ratio" type="array">
+  Per-worker fee overrides. Each entry applies an independent fee ratio to a specific worker name.
+
+  <Expandable title="specified_worker_ratio fields">
+    <ParamField body="specified_worker_ratio[].worker" type="string">
+      Worker name to apply the independent fee rate to.
+    </ParamField>
+    <ParamField body="specified_worker_ratio[].point" type="number">
+      Independent fee ratio for this worker.
+    </ParamField>
+    <ParamField body="specified_worker_ratio[].fee_sec" type="integer">
+      Fee interval in seconds for this worker.
+    </ParamField>
+  </Expandable>
+</ParamField>
+
+<ParamField body="filter_wallet" type="string[]">
+  List of wallet addresses excluded from fee deduction. Miners using these wallets will not have fees applied.
+</ParamField>
+
+<ParamField body="filter_kel_name" type="string[]">
+  List of kernel names excluded from fee deduction. Workers reporting these kernel names will not have fees applied.
+</ParamField>
+
+<ParamField body="advanced_settings.blacklist_wallet" type="string[]">
+  Wallets that are blacklisted. Connections from blacklisted wallets are redirected to the replacement address.
+</ParamField>
+
+<ParamField body="advanced_settings.blacklist_wallet_replace" type="string">
+  Replacement wallet address used when a blacklisted wallet connects.
+</ParamField>
+
+<ParamField body="advanced_settings.is_open_pool_mode" type="boolean">
+  Enables pool mode for this fee account.
+</ParamField>
+
+<ParamField body="advanced_settings.unify_miner_name" type="string">
+  Normalizes all miner names to this value on the fee connection. Leave empty to disable normalization.
+</ParamField>
+
+<ParamField body="advanced_settings.unify_worker_name" type="string">
+  Normalizes all worker names to this value on the fee connection. Leave empty to disable normalization.
+</ParamField>
+
+<Tip>
+  Use `specified_miner_ratio` to charge different fee rates for different wallet addresses on the same proxy port. For example, you can apply a 1% fee to most miners and a 0.5% fee to a specific high-value wallet.
+</Tip>
+
+**Example request body**
+
+```json
+{
+  "pay_pool": "btc.f2pool.com:3333",
+  "pay_wallet": "bc1qfeewalletaddress...",
+  "pay_name": "fee_worker_01",
+  "proportion": 1.0,
+  "filter_wallet": [],
+  "advanced_settings": {
+    "is_open_pool_mode": false
+  }
+}
+```
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `DELETE /api/feeAccountDel/:queryPort`
+
+Deletes a fee account from the specified proxy port, identified by its worker name.
+
+**Auth:** Admin
+
+**Path parameters**
+
+<ParamField path="queryPort" type="string" required>
+  Port number of the proxy.
+</ParamField>
+
+**Query parameters**
+
+<ParamField query="workName" type="string" required>
+  The `pay_name` value of the fee account to delete, as set when the account was created.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `POST /api/feeAccountModify/:queryPort`
+
+Modifies an existing fee account on the specified proxy port. The account is located by its `workName` query parameter, and the full updated configuration is provided in the request body.
+
+**Auth:** Admin
+
+**Path parameters**
+
+<ParamField path="queryPort" type="string" required>
+  Port number of the proxy.
+</ParamField>
+
+**Query parameters**
+
+<ParamField query="workName" type="string" required>
+  The `pay_name` of the fee account to modify.
+</ParamField>
+
+**Request body (JSON)**
+
+Same fields as [`POST /api/feeAccountAdd/:queryPort`](#post-apifeeaccountaddqueryport).
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `POST /api/lockProxyContent/:queryPort`
+
+Locks or unlocks the display of a proxy port in the admin panel. When locked, the proxy card stays expanded by default on the panel page.
+
+**Auth:** Admin
+
+**Path parameters**
+
+<ParamField path="queryPort" type="string" required>
+  Port number of the proxy to lock or unlock.
+</ParamField>
+
+**Query parameters**
+
+<ParamField query="isLock" type="string" required>
+  `"true"` to lock the panel card expanded, `"false"` to return to the default collapsed state.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```

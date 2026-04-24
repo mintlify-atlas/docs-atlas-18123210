@@ -1,0 +1,139 @@
+---
+title: "Authenticate with the FXMinerProxy API"
+description: "FXMinerProxy supports two auth methods: a short-lived JWT token and a permanent API Key. Learn how to obtain and use each method in your requests."
+---
+
+FXMinerProxy's API supports two interchangeable authentication methods. All APIs that require authentication accept either a JWT token (2-hour session) or a permanent API Key. You can use whichever method best fits your use case — both are accepted on every protected endpoint.
+
+## Method 1: JWT token
+
+Get a token by calling `POST /api/login` with your admin credentials:
+
+```bash
+POST /api/login
+Content-Type: application/x-www-form-urlencoded
+
+username=admin&password=your_password
+```
+
+A successful login returns a JSON object with the token and session metadata:
+
+```json
+{
+  "status": "ok",
+  "data": {
+    "token": "eyJhbGciOiJIUzI1NiIs...",
+    "permissions": "admin",
+    "expiry": 1710007200,
+    "security": "a1b2c3d4..."
+  }
+}
+```
+
+| Field | Description |
+|-------|-------------|
+| `token` | JWT string to include in subsequent requests |
+| `permissions` | Either `admin` or `visit` — see [Permission roles](#permission-roles) |
+| `expiry` | Unix timestamp when the token expires (2 hours from login) |
+| `security` | Used for WebSocket request signatures (e.g. `workerWckLog`) |
+
+Pass the token in the `Authorization` header on subsequent requests:
+
+```bash
+GET /api/statistical
+Authorization: eyJhbGciOiJIUzI1NiIs...
+```
+
+The token is also accepted as a cookie named `token_cookie`. Header priority when multiple credentials are present: `Authorization` header > `token_cookie` cookie > `FX_MINER_API_KEY` header.
+
+**Refreshing tokens:** Tokens expire after 2 hours. Before expiry, call `POST /api/refreshToken` (with the existing token in the `Authorization` header) to receive a new token without re-entering credentials.
+
+## Method 2: API Key
+
+Retrieve your API Key by calling `GET /api/getApiKey` with your password:
+
+```bash
+GET /api/getApiKey?pass=your_password
+```
+
+The response contains your permanent key:
+
+```json
+{
+  "status": "ok",
+  "data": "a1b2c3d4e5f6a7b8c9d0..."
+}
+```
+
+Pass the key in the `FX_MINER_API_KEY` header on any request:
+
+```bash
+GET /api/statistical
+FX_MINER_API_KEY: a1b2c3d4e5f6a7b8c9d0...
+```
+
+The API Key never expires and grants admin-level permissions. It is suitable for automation, scripts, and integrations where managing token refresh is inconvenient.
+
+## Comparison
+
+<Tabs>
+  <Tab title="JWT token">
+    - Obtained via `POST /api/login`
+    - Expires after **2 hours**
+    - Pass in the `Authorization` header or `token_cookie` cookie
+    - Supports both `admin` and `visit` (read-only) permission levels
+    - Refresh with `POST /api/refreshToken` before expiry
+  </Tab>
+  <Tab title="API Key">
+    - Obtained via `GET /api/getApiKey?pass=your_password`
+    - **No expiration** — permanent until regenerated
+    - Pass in the `FX_MINER_API_KEY` header
+    - Always grants admin-level permissions
+    - Suitable for long-running scripts and automation
+  </Tab>
+</Tabs>
+
+## Secondary password verification
+
+Some sensitive endpoints require an additional `SecondPassVerify` header on top of normal authentication. These are endpoints that perform destructive or privileged operations, such as modifying account credentials, deleting coins, or updating the IP whitelist.
+
+<Warning>
+The `SecondPassVerify` header value must be the **CustomMd5 hash** (hex string) of your secondary password — not the plaintext password. Sending the plaintext password will result in an authentication failure.
+</Warning>
+
+```bash
+GET /api/eventSwitchGet
+Authorization: eyJhbGciOiJIUzI1NiIs...
+SecondPassVerify: a1b2c3d4e5f6...
+```
+
+The secondary password feature must be enabled in the panel before these headers are required. You can check whether it is enabled with `GET /api/checkUseSecurityPass`. If the feature is disabled, you can omit the `SecondPassVerify` header entirely.
+
+## Permission roles
+
+<Note>
+The visitor (`visit`) account provides read-only access. Wallet addresses, fee configurations, and other sensitive data are masked in all responses. Write operations — such as adding or modifying proxies — are silently rejected.
+</Note>
+
+| Role | Access level | How to obtain |
+|------|-------------|----------------|
+| `admin` | Full read/write access to all endpoints | Log in via the main port (default `9101`) with your admin username and password |
+| `visit` | Read-only access; sensitive data is masked | Log in via the visitor port (default `9102`) with the visitor password |
+
+## Authentication error responses
+
+When authentication fails, the API returns one of the following responses:
+
+```json
+// Token expired or missing
+HTTP 400
+{ "code": 400, "message": "Session expired, please re-login" }
+```
+
+```json
+// Secondary password verification failed
+HTTP 200
+{ "status": "10005", "info": "Secondary password verification failed" }
+```
+
+A `400` response on any authenticated endpoint means the token is missing, malformed, or expired — obtain a new token by calling `POST /api/login` again. A `10005` status code in a `200` response specifically indicates a failed secondary password check on an endpoint that requires it.

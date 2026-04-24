@@ -1,0 +1,122 @@
+---
+title: "Install FXMinerProxy on Linux"
+description: "Step-by-step guide to installing FXMinerProxy on Linux using the one-click install script, with requirements, menu options, and version pinning."
+---
+
+FXMinerProxy ships a one-click Bash installer that downloads the correct binary for your Linux distribution, sets the system connection limit to 65,535, and configures the service to start automatically on boot. The entire process takes under two minutes on a supported system.
+
+<Warning>
+  The installer must be run as **root**. Attempting to install as a non-root user will cause the script to fail when writing to `/etc/` and modifying system limits.
+</Warning>
+
+## Requirements
+
+- **Permission:** root
+- **Supported OS:** CentOS 7+, Debian 8+, Ubuntu 16+
+- **Required tools:** `curl` and `wget`
+
+<Tip>
+  Debian 8+ is the recommended OS. It provides the best memory control for large miner counts, which can meaningfully reduce RAM usage at scale.
+</Tip>
+
+## Installation Steps
+
+<Steps>
+  <Step title="Install curl and wget">
+    The install script requires both `curl` and `wget`. On Debian and Ubuntu, install them with:
+
+    ```bash
+    apt-get install curl
+    apt-get install wget
+    ```
+
+    On CentOS, use `yum` instead of `apt-get`.
+  </Step>
+
+  <Step title="Run the one-click install script">
+    Paste the following command into your terminal and press Enter:
+
+    ```bash
+    bash <(curl -s -L https://raw.githubusercontent.com/FxPool/FXMinerProxy/main/install.sh)
+    ```
+
+    The script will download the latest release, extract it to `/etc/fxpool-fxminerproxyv3/`, and configure autostart.
+  </Step>
+
+  <Step title="Select your language">
+    The script will prompt you to choose a language before showing the management menu:
+
+    ```
+    Please select language / 请选择语言:
+    1. English
+    2. 中文
+    Enter choice [1-2]:
+    ```
+
+    Enter `1` for English or `2` for Chinese.
+  </Step>
+
+  <Step title="Choose Install from the menu">
+    After language selection, the management menu appears. Enter `1` to install:
+
+    ```
+    0.  Exit
+    1.  Install
+    2.  Update
+    3.  Uninstall
+    4.  Start
+    5.  Stop
+    6.  Check Linux max connections
+    7.  Change Linux max connections to 65535 (requires server reboot)
+    8.  Manually set auto-start
+    9.  Disable IP whitelist (re-login after disabling)
+    10. View configuration file (login info, etc.)
+    11. Delete error log
+
+    Please enter choice [0-11]:
+    ```
+
+    The installer will download, extract, and configure FXMinerProxy, then automatically start the service.
+  </Step>
+
+  <Step title="Access the admin panel">
+    Once the service starts, the admin panel port, username, and password are printed to the console. They are **randomly generated** on first run — note them before the screen clears.
+
+    Open a browser and navigate to:
+
+    ```
+    http://<your-server-ip>:<printed-port>
+    ```
+
+    Log in with the credentials shown in the console output. You can retrieve them at any time by selecting option `10` (View configuration file) from the management menu.
+  </Step>
+</Steps>
+
+## Installing a Specific Version
+
+To pin to a particular release instead of installing the latest, pass the version tag as an argument:
+
+```bash
+bash <(curl -s -L https://raw.githubusercontent.com/FxPool/FXMinerProxy/main/install.sh) v15.8.5@260410
+```
+
+Replace `v15.8.5@260410` with the desired version tag. All available releases are listed on the [GitHub releases page](https://github.com/FxPool/FXMinerProxy/releases).
+
+## Management Menu Reference
+
+After installation you can re-open the management menu at any time by re-running the install script. The full list of options is:
+
+| Option | Action |
+| --- | --- |
+| 0 | Exit |
+| 1 | Install |
+| 2 | Update |
+| 3 | Uninstall |
+| 4 | Start |
+| 5 | Stop |
+| 6 | Check current Linux max connections |
+| 7 | Change Linux max connections to 65535 (reboot required) |
+| 8 | Manually set auto-start on boot |
+| 9 | Disable IP whitelist (requires re-login) |
+| 10 | View configuration file (login info, port, etc.) |
+| 11 | Delete error log |

@@ -1,0 +1,104 @@
+---
+title: "Troubleshoot common FXMinerProxy issues"
+description: "Solutions for common FXMinerProxy problems: panel access failures, installation errors, missing worker data, fee rate quirks, and ASIC hashrate delays."
+---
+
+Most issues with FXMinerProxy fall into a few well-understood categories: network configuration, display timing, and hardware-specific behavior. The FAQ below covers the problems reported most frequently by operators. Work through the relevant entry before reaching out for support.
+
+<AccordionGroup>
+  <Accordion title="Cannot open the admin panel in a browser">
+    The most common cause is a port that is blocked at the network or firewall level.
+
+    **Cloud servers (Alibaba Cloud, AWS, Tencent Cloud, etc.):** Open the panel port in your cloud provider's security group rules. You can allow a specific port or open the full range 0–65535 for testing.
+
+    **Linux firewall:** If the security group is open but the panel is still unreachable, disable the local firewall:
+    ```shell
+    ufw disable
+    ```
+
+    **Finding the port:** On first run, FXMinerProxy generates a random admin port. Check the console output immediately after starting the process — the port is printed there. You can also look in the panel settings once you have access.
+  </Accordion>
+
+  <Accordion title="Installation fails with 'permission denied'">
+    The install script requires root privileges. On Debian and Ubuntu systems, the default user is not root even if it has sudo access.
+
+    Switch to the root user before running the install script:
+    ```shell
+    su
+    ```
+    Enter the root password when prompted, then re-run the installation command.
+  </Accordion>
+
+  <Accordion title="Workers are connected but not showing in the panel">
+    FXMinerProxy only registers a miner in the panel after it successfully submits a **valid share**. A connected miner that has not yet submitted a share will not appear in the worker list.
+
+    Wait for at least one valid share submission. For low-difficulty coins or miners with low hashrate this may take several minutes after connection. The miner will appear automatically once the first share is accepted.
+  </Accordion>
+
+  <Accordion title="Hashrate is not displaying for ASIC miners">
+    ASIC miners do not report their hashrate directly to the proxy the way GPU miners do. FXMinerProxy calculates ASIC hashrate dynamically from share difficulty, which requires approximately **10 minutes** of data before a figure is shown.
+
+    The displayed value is an estimate — for accurate hashrate numbers, check your mining pool's dashboard directly.
+  </Accordion>
+
+  <Accordion title="Fee conversion rate shows a very high value on startup">
+    The fee conversion rate is calculated dynamically from submitted shares and their difficulty. When the proxy has just started and has collected very few shares, the calculated ratio can be far from the configured value — this is expected and not an error.
+
+    The rate stabilizes over time as more shares are submitted:
+
+    - **GPU miners:** typically converge within a few hours.
+    - **ASIC miners:** may take up to **24 hours** to fully stabilize, depending on the pool's difficulty adjustments.
+
+    Do not adjust your fee settings based on early readings. Monitor the rate after at least a full day of operation.
+  </Accordion>
+
+  <Accordion title="Homepage shows no data but individual port pages display data correctly">
+    Homepage statistics aggregate data across all coins and ports and require some processing time after startup. After running for **10 minutes** the issue usually resolves on its own.
+
+    If data is still missing after 10 minutes, try restarting the software from the **Settings** page. Some data may remain absent for up to **8–24 hours** if the server's system time differs significantly from Chinese Standard Time (UTC+8) — this is a known issue with servers in international regions where the timezone offset affects initial data aggregation. The display normalizes automatically once enough data has been collected.
+  </Accordion>
+
+  <Accordion title="Cannot access the admin panel after changing the IP whitelist">
+    If you added or enabled an IP whitelist that does not include your own IP address, you are locked out of the web panel. The panel correctly refuses your connection.
+
+    To recover access:
+
+    1. SSH into the server using your existing SSH credentials.
+    2. Run the management script:
+       ```shell
+       bash <(curl -s -L https://raw.githubusercontent.com/FxPool/FXMinerProxy/main/install.sh)
+       ```
+    3. Select **option 9 — Disable IP whitelist** from the menu.
+
+    Panel access is restored immediately without a restart.
+  </Accordion>
+
+  <Accordion title="How do I verify that the developer fee deduction is correct?">
+    The easiest test is to compare hashrate through FXMinerProxy against a pure TCP forwarding tool with no fee logic. A commonly used open-source option is [goproxy](https://github.com/snail007/goproxy).
+
+    Route your miners through the forwarding tool and compare the hashrate reported at your pool. If fee mode is disabled in FXMinerProxy, the developer fee is 0% and hashrate should match. If fee mode is enabled, the difference should correspond to your configured fee percentage — the developer fee (0.2% by default, less with activation) is separate from your own configured fee ratio.
+  </Accordion>
+
+  <Accordion title="A11 ASIC miner fee is not working correctly with a different pool">
+    A11 miners support fee deduction most reliably when the fee destination pool is the **same pool** as the target mining pool. When the fee pool differs, the effectiveness depends entirely on whether the miner's firmware supports the `SET_exNonce` method (dynamic nonce modification).
+
+    If `SET_exNonce` is not supported by the firmware, fee deduction to a different pool will not work. The conservative and recommended approach for A11 miners is to configure fee to the same pool as the target.
+  </Accordion>
+
+  <Accordion title="Cannot type a custom pool address — the dropdown only lets me pick from a list">
+    The pool address field combines a dropdown and a free-text input in a single control. To enter a custom address:
+
+    1. Click on the input field.
+    2. Type your pool address directly (e.g. `stratum+tcp://pool.example.com:3333`).
+    3. Press **Enter** to confirm the custom value.
+
+    You do not need to select from the dropdown — typing and pressing Enter sets the value just as selecting an item would.
+  </Accordion>
+</AccordionGroup>
+
+<Note>
+  If none of the above resolves your issue, reach out through the official support channels:
+
+  - **Telegram:** [t.me/fxminerproxy\_chat\_cn](https://t.me/fxminerproxy_chat_cn) (Chinese) · [t.me/FxMinerProxyV3\_en\_chat](https://t.me/FxMinerProxyV3_en_chat) (English)
+  - **Email:** hansenloveyou520@gmail.com
+</Note>

@@ -1,97 +1,64 @@
 ---
-title: "Introduction"
-description: "Welcome to the new home for your documentation"
+title: "FXMinerProxy: High-Performance Mining Pool Proxy"
+description: "FXMinerProxy is a Go-powered mining proxy for 30+ coins with fee deduction, tunnel encryption, real-time dashboards, and cluster management for mining farms."
 ---
 
-## Setting up
+FXMinerProxy is a high-performance cryptocurrency mining pool proxy built in Go, designed for mining farm operators who need reliable traffic forwarding, configurable fee deduction, and centralized management across thousands of miners. Whether you're running a small personal rig or a large-scale operation with 10,000+ machines, FXMinerProxy handles it with low CPU overhead and a full-featured web admin panel.
 
-Get your documentation site up and running in minutes.
-
-<Card
-  title="Start here"
-  icon="rocket"
-  href="/quickstart"
-  horizontal
->
-  Follow our three step quickstart guide.
-</Card>
-
-## Make it yours
-
-Design a docs site that looks great and empowers your users.
-
-<Columns cols={2}>
-  <Card
-    title="Edit locally"
-    icon="pen-to-square"
-    href="/development"
-  >
-    Edit your docs locally and preview them in real time.
+<CardGroup cols={2}>
+  <Card title="Linux Quickstart" icon="linux" href="/quickstart-linux">
+    Install and launch FXMinerProxy on Linux with a single command
   </Card>
-  <Card
-    title="Customize your site"
-    icon="palette"
-    href="/essentials/settings"
-  >
-    Customize the design and colors of your site to match your brand.
+  <Card title="Windows Quickstart" icon="windows" href="/quickstart-windows">
+    Download, unzip, and run FXMinerProxy on Windows in minutes
   </Card>
-    <Card
-    title="Set up navigation"
-    icon="map"
-    href="/essentials/navigation"
-  >
-    Organize your docs to help users find what they need and succeed with your product.
+  <Card title="Proxy Setup" icon="network-wired" href="/configuration/proxy-setup">
+    Configure mining proxy ports, target pools, and connection methods
   </Card>
-  <Card
-    title="API documentation"
-    icon="terminal"
-    href="/api-reference/introduction"
-  >
-    Auto-generate API documentation from OpenAPI specifications.
+  <Card title="Fee Deduction" icon="percent" href="/configuration/fee-deduction">
+    Set up fee accounts with per-miner and per-wallet override ratios
   </Card>
-</Columns>
+  <Card title="Tunnel Encryption" icon="lock" href="/features/tunnel-encryption">
+    Bypass network restrictions with ECC P256 Mix and SSL Mix encryption
+  </Card>
+  <Card title="API Reference" icon="code" href="/api-reference/authentication">
+    Integrate with FXMinerProxy programmatically via the REST API
+  </Card>
+</CardGroup>
 
-## Create beautiful pages
+## What FXMinerProxy does
 
-Everything you need to create world-class documentation.
+FXMinerProxy sits between your miners and the upstream mining pool. Miners connect to a local port on your proxy server, and FXMinerProxy forwards their work submissions to the target pool — with optional fee deduction, encryption, and monitoring built in.
 
-<Columns cols={2}>
-  <Card
-    title="Write with MDX"
-    icon="pen-fancy"
-    href="/essentials/markdown"
-  >
-    Use MDX to style your docs pages.
+<CardGroup cols={3}>
+  <Card title="30+ Coins" icon="coins">
+    BTC, LTC, KAS, XMR, ETC, RVN, FLUX, ERGO, and many more
   </Card>
-  <Card
-    title="Code samples"
-    icon="code"
-    href="/essentials/code"
-  >
-    Add sample code to demonstrate how to use your product.
+  <Card title="Fee Deduction" icon="sliders">
+    Configurable 0.05%–0.2% dev fee with per-miner overrides
   </Card>
-  <Card
-    title="Images"
-    icon="image"
-    href="/essentials/images"
-  >
-    Display images and other media.
+  <Card title="Cluster Management" icon="server">
+    Manage multiple proxy servers from a single panel
   </Card>
-  <Card
-    title="Reusable snippets"
-    icon="recycle"
-    href="/essentials/reusable-snippets"
-  >
-    Write once and reuse across your docs.
-  </Card>
-</Columns>
+</CardGroup>
 
-## Need inspiration?
+## Supported coins
 
-<Card
-  title="See complete examples"
-  icon="stars"
-  href="https://mintlify.com/customers"
->
-  Browse our showcase of exceptional documentation sites.
-</Card>
+FXMinerProxy supports over 30 cryptocurrencies including: `BTC`, `LTC`, `ZEC`, `ETC`, `ETHW`, `ETHF`, `RVN`, `CFX`, `BEAM`, `ERGO`, `BTG`, `FLUX`, `FIRO`, `XMR`, `KASPA`, `KDA`, `DASH`, `CKB`, `RXD`, `ZIL`, `NEXA`, `HNS`, `BCH`, `IRON`, and more. The coin list is continuously updated — install the software to see the full current list.
+
+## Recommended server sizing
+
+| Miners | CPU | RAM | Bandwidth |
+|--------|-----|-----|-----------|
+| < 200 | 1 core | 1 GB | 2 Mbps |
+| 200–500 | 1 core | 2 GB | 4 Mbps |
+| 500–1,000 | 2 cores | 2 GB | 10 Mbps |
+| 1,000–5,000 | 2 cores | 4 GB | 50 Mbps |
+| 5,000–10,000 | 4 cores | 6 GB | 300 Mbps |
+| > 10,000 | 8 cores | 16 GB | 500 Mbps |
+
+## Get help
+
+- **Telegram**: [fxminerproxy\_chat\_cn](https://t.me/fxminerproxy_chat_cn)
+- **Email**: hansenloveyou520@gmail.com
+- **GitHub**: [FxPool/FXMinerProxy](https://github.com/FxPool/FXMinerProxy)

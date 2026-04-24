@@ -1,0 +1,108 @@
+---
+title: "Tunnel encryption for mining traffic"
+description: "Route miner connections through an encrypted channel using ECC P256 Mix or SSL Mix to bypass network restrictions blocking standard mining traffic."
+---
+
+Tunnel encryption lets miners connect to your FXMinerProxy server through an encrypted channel instead of a plain Stratum TCP connection. This is useful when ISPs, corporate firewalls, or other network equipment inspect or block standard mining traffic — the encrypted tunnel makes the connection look like ordinary HTTPS or proprietary application traffic to the network, allowing miners to reach your proxy without interference.
+
+<Note>
+  Tunnel encryption requires miners to run compatible client software on their end. The client software uses a configuration file downloaded from your proxy server to establish the encrypted connection. Without the matching client, miners cannot connect through a tunnel-encrypted port.
+</Note>
+
+## Encryption types
+
+FXMinerProxy supports two tunnel encryption modes, selected via the `EncType` parameter when adding a tunnel port.
+
+**`eccp256mix` — ECC P256 Mix**
+
+Uses elliptic curve cryptography (NIST P-256) to obfuscate mining traffic. When you configure an `eccp256mix` port, FXMinerProxy generates a client configuration file (`ecc_p256_mix.conf`) that miners download and load into the tunnel client software. No domain name or TLS certificate is required.
+
+**`sslmix` — SSL Mix**
+
+Uses TLS-based encryption bound to a domain name. Traffic is wrapped in a TLS handshake, making it indistinguishable from standard HTTPS to network observers. This mode requires a valid domain name pointing to your server and a TLS certificate (either auto-obtained from Let's Encrypt or manually uploaded).
+
+## Setting up a tunnel encrypted API port
+
+<Steps>
+  <Step title="Open the tunnel encryption section">
+    In the FXMinerProxy admin panel, navigate to the tunnel encryption management section and click **Add**.
+  </Step>
+
+  <Step title="Set the listen port">
+    Enter a port number in the `listenPort` field. This is the port miners will connect to using the tunnel client software. Choose a port that is open on your server's firewall and not already in use.
+
+    ```
+    Example: 15000
+    ```
+  </Step>
+
+  <Step title="Enter the API server address">
+    In the `ApiAddress` field, enter your server's public IP address. This is the address embedded into the client configuration file so miners know where to connect.
+
+    ```
+    Example: 203.0.113.10
+    ```
+  </Step>
+
+  <Step title="Choose an encryption type">
+    Set `EncType` to either `eccp256mix` or `sslmix` depending on your requirements. For most setups without a domain name, `eccp256mix` is simpler to configure.
+  </Step>
+
+  <Step title="Configure SSL Mix settings (sslmix only)">
+    If you selected `sslmix`, also fill in:
+
+    - **`Domain`** — your domain name pointing to this server (e.g. `pool.example.com`)
+    - **`CertMode`** — either `auto` (Let's Encrypt) or `manual` (custom certificate)
+    - **`CertPEM`** and **`KeyPEM`** — required only when `CertMode` is `manual`
+  </Step>
+
+  <Step title="Configure optional settings">
+    Optionally set:
+
+    - **`MixClientAppName`** — a custom name displayed in the tunnel client application
+    - **`notifyText`** — a text message sent to connected clients (e.g. server announcements)
+    - **`customLocalAddress`** — override the local address used for proxying (leave blank for automatic)
+  </Step>
+
+  <Step title="Save and distribute the config file">
+    Save the configuration. FXMinerProxy generates the client config file immediately. Share the download URL with your miners so they can configure their tunnel client.
+  </Step>
+</Steps>
+
+## Certificate modes (sslmix only)
+
+<Warning>
+  SSL Mix mode requires a valid domain name with DNS pointing to your server before you can use automatic certificate provisioning. If your server is behind NAT or does not have a publicly reachable domain, use `eccp256mix` instead or upload a manual certificate.
+</Warning>
+
+| Mode | Description |
+|------|-------------|
+| `auto` | FXMinerProxy automatically requests and renews a Let's Encrypt TLS certificate for the specified domain. Port 80 must be reachable for the ACME HTTP challenge. |
+| `manual` | Upload your own certificate. Provide the full certificate chain as `CertPEM` and the private key as `KeyPEM` in PEM format. |
+
+## Client configuration files
+
+Once a tunnel port is configured, FXMinerProxy serves the client configuration file at a public URL — no login is required to download it, so you can share the link directly with miners.
+
+| Encryption type | Download path |
+|-----------------|---------------|
+| `eccp256mix` | `/download/ecc_p256_mix.conf` |
+| `sslmix` | `/download/ssl_mix.conf` |
+
+The miner loads this file into the tunnel client software, which then establishes an encrypted connection to your proxy on the configured listen port. The client software handles all encryption and decryption transparently — from the miner's mining software perspective, it connects to a local port as usual.
+
+## Remote client management
+
+After miners connect through a tunnel port, you can manage them remotely from the panel without requiring direct access to each miner machine.
+
+**Send connection update notifications**
+
+When you modify a tunnel port's configuration (for example, changing the target pool address), use the notify endpoint to push the updated connection information to all currently connected tunnel clients on that port. Clients receive the update and reconnect using the new settings automatically.
+
+The notify action targets all connected clients on a specific `listenPort`.
+
+## Executing remote commands
+
+You can execute commands on individual tunnel clients using their unique identifier. Each connected client has a UUID visible in the tunnel client list in the panel. To run a command, provide the target client's `UUID` and the `Cmd` string to execute.
+
+This allows you to remotely restart mining software, update configuration, or run diagnostics on miner machines without requiring SSH or physical access.

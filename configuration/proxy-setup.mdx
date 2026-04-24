@@ -1,0 +1,111 @@
+---
+title: "Set up mining proxy ports in FXMinerProxy"
+description: "Create proxy ports that accept miner connections and forward hashrate to a target pool. Covers connection methods, backup pools, and TCP port forwarding."
+---
+
+Proxy ports are the core of FXMinerProxy. Each proxy port listens for incoming miner connections on a local port and forwards that traffic to a target mining pool. You can run multiple proxy ports simultaneously — one per coin, or several per coin with different target pools — and each port can be enabled or disabled independently.
+
+## Creating a proxy port
+
+<Steps>
+  <Step title="Open the proxy list">
+    In the admin panel, select the coin you want to proxy from the left sidebar, then click **Add Proxy**.
+  </Step>
+  <Step title="Fill in required fields">
+    At minimum, provide the coin type, a listen port, and a target pool address. See [Required fields](#required-fields) below.
+  </Step>
+  <Step title="Choose a connection method">
+    Select how miners should connect to this proxy. See [Connection methods](#connection-methods) for a full comparison.
+  </Step>
+  <Step title="Configure fee deduction (optional)">
+    Enable fee deduction and fill in the fee pool and wallet fields if you want to route a percentage of hashrate to a separate address. See [Configure fee deduction](/configuration/fee-deduction).
+  </Step>
+  <Step title="Save">
+    Click **Save**. The proxy starts listening immediately on the configured port.
+  </Step>
+</Steps>
+
+## Required fields
+
+| Field | API parameter | Type | Description |
+|-------|---------------|------|-------------|
+| Coin type | `coin_type` | string | The coin this proxy handles, e.g. `BTC`, `ETH`, `KAS`. |
+| Listen port | `transit.listen_port` | int | The local port miners connect to. |
+| Target pool address | `transit.target_address` | string | The upstream pool address in `host:port` format. |
+
+All three fields are required when creating a proxy. Every other field is optional.
+
+## Connection methods
+
+The `connect_method` field controls how miners connect to the proxy and how the proxy connects to the target pool. Choose the method that matches your miner software and network environment.
+
+| Method | Description |
+|--------|-------------|
+| `stratum+tcp` | Plain TCP using the Stratum protocol. Compatible with all miners. No encryption. |
+| `stratum+ssl` | Stratum over TLS. Encrypts the miner-to-proxy connection. Requires a valid certificate on the proxy. |
+| `eccp256mix` | ECC P256 mix encryption. A custom encrypted tunnel; miners need the matching client config file (`ecc_p256_mix.conf`). |
+| `ssl+mix` | SSL mix encryption. Another custom encrypted tunnel; miners need `ssl_mix.conf`. |
+
+For most setups, `stratum+tcp` is sufficient. Use `eccp256mix` or `ssl+mix` when you need to protect the miner traffic from inspection or tampering on untrusted networks.
+
+## Target pool address
+
+Set `transit.target_address` to the address of the upstream mining pool in `host:port` format. Do not include a protocol prefix in this field.
+
+```text
+btc.f2pool.com:3333
+stratum.antpool.com:3333
+kas.pool.herominers.com:1112
+```
+
+## Backup target pool
+
+The `transit.backup_target_address` field specifies a fallback pool address. If the primary target pool becomes unreachable, FXMinerProxy automatically routes miner traffic to the backup address. The format is the same as the primary address (`host:port`).
+
+```text
+transit.backup_target_address: "btc-backup.f2pool.com:3333"
+```
+
+## Proxy nickname
+
+`transit.nick_name` is a free-form label you can assign to a proxy port for easier identification in the panel. It does not affect routing behavior.
+
+## Starting and stopping a proxy
+
+Each proxy port has an **Enable** toggle in the panel, controlled by the `is_open` field (`bool`). You can also toggle it via the API:
+
+```http
+POST /api/proxyInfoSwitch/:port
+Content-Type: application/x-www-form-urlencoded
+
+isOpen=true
+```
+
+<Warning>
+Disabling a proxy immediately disconnects all miners currently connected to that port. Their mining software will need to reconnect — either to the same port after you re-enable it, or to a different proxy.
+</Warning>
+
+## Port forwarding (Net Swap)
+
+Net Swap is a general TCP port forwarding feature that is not tied to any specific mining coin or protocol. Use it to forward arbitrary TCP traffic — for example, to proxy a pool connection for a device that cannot be configured to use a mining-specific proxy.
+
+To add a net swap, provide:
+
+| Field | Description |
+|-------|-------------|
+| `method` | Connection method, e.g. `tcp`. |
+| `note_name` | A label to identify this forwarding rule. |
+| `port` | The local listen port. |
+| `address` | The forwarding target in `host:port` format. |
+
+```json
+POST /api/addNetSwap
+{
+  "method": "tcp",
+  "note_name": "My forward",
+  "port": 15000,
+  "address": "1.2.3.4:3333"
+}
+```
+
+Net Swap entries appear in their own section of the panel and display the current connection count in real time.

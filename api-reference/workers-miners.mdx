@@ -1,0 +1,353 @@
+---
+title: 'Workers and miners query API endpoints'
+description: 'Query worker and miner lists, retrieve real-time and historical hashrate, access per-worker logs and share records, and clear offline worker entries.'
+---
+
+Workers are individual mining machines connected to a proxy port. Miners are wallet-level aggregations of workers — all workers sharing the same wallet address are grouped under a single miner. These endpoints provide real-time and historical data about both.
+
+<Note>
+  A **worker** represents a single physical or virtual mining machine identified by its worker name and wallet address. A **miner** is an aggregated view of all workers that share the same wallet address across one or more proxy ports.
+</Note>
+
+<Tip>
+  Use `"ALL_COIN"` as the `coinType` path parameter on worker and miner endpoints to query across all coin types in a single request.
+</Tip>
+
+---
+
+## Worker endpoints
+
+### `GET /api/workerInfo/:coinType`
+
+Returns a paginated list of workers. Supports filtering by coin, worker name, miner name, IP address, and online state.
+
+**Auth:** Login (visitor or admin)
+
+**Path parameters**
+
+<ParamField path="coinType" type="string" required>
+  Coin type to query. Use `"ALL_COIN"` to query workers across all coin types.
+</ParamField>
+
+**Query parameters**
+
+<ParamField query="workerName" type="string">
+  Fuzzy search filter on worker name.
+</ParamField>
+
+<ParamField query="minerName" type="string">
+  Fuzzy search filter on miner (wallet) name.
+</ParamField>
+
+<ParamField query="queryPort" type="string">
+  Filter by proxy listen port. Use `"0"` to return workers from all ports.
+</ParamField>
+
+<ParamField query="ipAddress" type="string">
+  Filter by the worker's IP address.
+</ParamField>
+
+<ParamField query="state" type="string">
+  Filter by worker state. Use `"online"` or `"offline"`.
+</ParamField>
+
+<ParamField query="pageMaxSize" type="string" required>
+  Number of items per page, for example `"20"`.
+</ParamField>
+
+<ParamField query="pageIndex" type="string" required>
+  Page number, starting from `"1"`.
+</ParamField>
+
+<ParamField query="sortType" type="string">
+  Field name to sort results by.
+</ParamField>
+
+<ParamField query="sortValue" type="string">
+  Sort direction, for example `"asc"` or `"desc"`.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": {
+    "total": 100,
+    "list": [ ... ]
+  }
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `data.total` | integer | Total number of matching workers |
+| `data.list` | array | Worker records for the requested page |
+
+---
+
+### `GET /api/workerChartHistory`
+
+Returns hashrate history chart data for a single worker over the past 6 hours.
+
+**Auth:** Login (visitor or admin)
+
+**Query parameters**
+
+<ParamField query="coinType" type="string" required>
+  Coin type.
+</ParamField>
+
+<ParamField query="listenPort" type="string" required>
+  Proxy port number the worker is connected to.
+</ParamField>
+
+<ParamField query="wallet" type="string" required>
+  Wallet address associated with the worker.
+</ParamField>
+
+<ParamField query="workerName" type="string" required>
+  Name of the worker.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": { ... }
+}
+```
+
+---
+
+### `GET /api/workerLogGet`
+
+Returns the log entries for a specific worker. All four parameters are required to uniquely identify a worker across proxy ports and wallets.
+
+**Auth:** Admin
+
+**Query parameters**
+
+<ParamField query="coinType" type="string" required>
+  Coin type.
+</ParamField>
+
+<ParamField query="listenPort" type="string" required>
+  Proxy port number the worker is connected to.
+</ParamField>
+
+<ParamField query="wallet" type="string" required>
+  Wallet address associated with the worker.
+</ParamField>
+
+<ParamField query="workerName" type="string" required>
+  Name of the worker.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": { ... }
+}
+```
+
+---
+
+### `GET /api/getWorkerMiningRecord`
+
+Returns share submission records for a specific worker. Records are categorized by log type to distinguish accepted shares, rejected shares, and other submission events.
+
+**Auth:** Admin
+
+**Query parameters**
+
+<ParamField query="logType" type="string" required>
+  Log type identifier that distinguishes the type of mining records to retrieve.
+</ParamField>
+
+<ParamField query="coinType" type="string" required>
+  Coin type.
+</ParamField>
+
+<ParamField query="listenPort" type="string" required>
+  Proxy port number the worker is connected to.
+</ParamField>
+
+<ParamField query="wallet" type="string" required>
+  Wallet address associated with the worker.
+</ParamField>
+
+<ParamField query="workerName" type="string" required>
+  Name of the worker.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": { ... }
+}
+```
+
+---
+
+### `DELETE /api/clearOfflineWorker`
+
+Removes all offline worker records for the specified coin. Workers that are currently online are not affected.
+
+**Auth:** Admin + secondary password
+
+**Query parameters**
+
+<ParamField query="coinType" type="string" required>
+  Coin type to clear offline workers for, for example `"BTC"`.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+## Miner endpoints
+
+### `GET /api/minerBaseInfo/:coinType`
+
+Returns a paginated list of miners. Each miner is a wallet-level aggregation of all workers sharing the same wallet address.
+
+**Auth:** Login (visitor or admin)
+
+**Path parameters**
+
+<ParamField path="coinType" type="string" required>
+  Coin type to query. Use `"ALL_COIN"` for all coins.
+</ParamField>
+
+**Query parameters**
+
+<ParamField query="minerName" type="string">
+  Fuzzy search filter on miner name (wallet label).
+</ParamField>
+
+<ParamField query="queryPort" type="string">
+  Filter by proxy port.
+</ParamField>
+
+<ParamField query="ascend" type="string">
+  Field name to sort by in ascending order.
+</ParamField>
+
+<ParamField query="descend" type="string">
+  Field name to sort by in descending order.
+</ParamField>
+
+<ParamField query="pageMaxSize" type="string">
+  Number of items per page. Defaults to `20`.
+</ParamField>
+
+<ParamField query="pageIndex" type="string">
+  Page number. Defaults to `1`.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": {
+    "total": 10,
+    "list": [ ... ]
+  }
+}
+```
+
+---
+
+### `GET /api/minerDetailInfo/:coinType`
+
+Returns detailed information for a single miner, including the full list of workers under that miner (paginated).
+
+**Auth:** Login (visitor or admin)
+
+**Path parameters**
+
+<ParamField path="coinType" type="string" required>
+  Coin type.
+</ParamField>
+
+**Query parameters**
+
+<ParamField query="minerName" type="string" required>
+  Miner name for exact match lookup.
+</ParamField>
+
+<ParamField query="queryPort" type="string">
+  Filter workers by proxy port. Omit to include workers from all ports.
+</ParamField>
+
+<ParamField query="pageMaxSize" type="string" required>
+  Number of workers to return per page.
+</ParamField>
+
+<ParamField query="pageIndex" type="string" required>
+  Page number.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": {
+    "miner_info": { ... },
+    "workers": [ ... ]
+  }
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `data.miner_info` | object | Aggregated stats for the miner (hashrate, worker count, etc.) |
+| `data.workers` | array | Paginated list of workers under this miner |
+
+---
+
+### `GET /api/minerInfoHistory/:coinType`
+
+Returns the 6-hour hashrate history chart data for a single miner.
+
+**Auth:** Login (visitor or admin)
+
+**Path parameters**
+
+<ParamField path="coinType" type="string" required>
+  Coin type.
+</ParamField>
+
+**Query parameters**
+
+<ParamField query="minerName" type="string" required>
+  Miner name to retrieve history for.
+</ParamField>
+
+<ParamField query="queryPort" type="string">
+  Filter by proxy port. Omit to aggregate across all ports.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": { ... }
+}
+```

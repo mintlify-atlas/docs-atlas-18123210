@@ -1,0 +1,128 @@
+---
+title: "Securing your FXMinerProxy installation"
+description: "Configure password protection, a secondary verification layer, IP address allowlisting, and API key access to harden your FXMinerProxy deployment."
+---
+
+FXMinerProxy provides several layers of security for your admin panel: strong admin credentials with change verification, a secondary password that gates destructive operations, an IP whitelist that restricts panel access by address, and permanent API keys for programmatic integrations. Understanding and configuring each layer helps you prevent unauthorized access to your proxy and the wallets it manages.
+
+## Admin credentials
+
+The admin username and password protect the main panel. To change them, you must supply the current password — this prevents an attacker with momentary access from locking you out.
+
+**API:** `POST /api/setUserLoginInfo`
+
+| Field | Required | Description |
+|---|---|---|
+| `old_password` | Yes | Current login password |
+| `new_username` | Yes | New username |
+| `new_password` | Yes | New password |
+
+This operation requires secondary password verification (see below). After a successful update your existing JWT session remains valid until it expires.
+
+## Visitor / observer mode
+
+FXMinerProxy has a separate visitor mode accessible on a dedicated port (configured in **Settings → Visitor port**). Visitors can view mining statistics and worker lists, but wallet addresses and sensitive fee configuration are masked. Visitor accounts cannot modify any settings.
+
+To change the visitor password call `POST /api/setVisitorLoginInfo` with the current visitor password, a new username, and a new password. You can optionally change the visitor port in the same request via the `set_visit_port` field.
+
+## Secondary password
+
+The secondary password (二级密码) is a second verification layer required for sensitive operations — deleting coins, adding proxy ports, modifying the IP whitelist, clearing offline workers, and other destructive or high-impact actions. In the API specification these endpoints are marked `a2: true`.
+
+### Enabling and disabling
+
+Send `POST /api/SecurityPassCtl` with the form field `ctl` set to `"true"` to enable or `"false"` to disable. **Disabling requires the secondary password to be passed in the request header** (see below), so you cannot accidentally turn it off without already knowing the password.
+
+To change the password, call `POST /api/setSecurityPass` with `old_password` and `new_password`. You can verify the current password at any time with `GET /api/checkSecurityPass?password=<plaintext>`, or check whether the feature is enabled with `GET /api/checkUseSecurityPass`.
+
+### Using the secondary password in requests
+
+When calling an endpoint that requires secondary verification, include a `SecondPassVerify` HTTP header. The value must be a **CustomMd5 hash** of the secondary password — do not send the plaintext. Refer to the FXMinerProxy client libraries or API documentation for the exact hashing implementation.
+
+```
+SecondPassVerify: <CustomMd5(secondary_password)>
+```
+
+Operations that require `SecondPassVerify` include:
+
+- Adding or deleting proxy ports
+- Deleting coins
+- Updating the IP whitelist
+- Disabling the IP whitelist
+- Changing admin credentials
+- Getting the API key
+- Rebooting the service
+
+## IP whitelist
+
+The IP whitelist restricts admin panel access to a specific set of IP addresses or CIDR ranges. When enabled, any request from an address not on the list is rejected before authentication.
+
+### Enabling and disabling
+
+Toggle the whitelist with `POST /api/ipWhitelistCtl`, passing `ctl` as `"true"` or `"false"`. Disabling requires the `SecondPassVerify` header. Check the current state with `GET /api/checkIpWhitelistCtl`.
+
+### Updating the list
+
+`POST /api/ipWhitelistUpdate` performs a full replacement of the whitelist. Send a JSON body with the complete list of allowed addresses:
+
+```json
+{
+  "list": ["192.168.1.100", "10.0.0.0/24", "203.0.113.42"]
+}
+```
+
+Both individual IPv4 addresses and CIDR notation are supported. This endpoint requires secondary password verification.
+
+Retrieve the current list at any time with `GET /api/getIpWhitelist`.
+
+<Warning>
+  If you enable the IP whitelist and your own IP is not on the list, you will be locked out of the admin panel immediately. If this happens, SSH into the server and run the management script, then select **option 9 — Disable IP whitelist** to restore access without needing to log in to the panel.
+
+  ```shell
+  bash <(curl -s -L https://raw.githubusercontent.com/FxPool/FXMinerProxy/main/install.sh)
+  ```
+</Warning>
+
+## API keys
+
+API keys are permanent tokens with admin-level permissions. They do not expire and can be used as a drop-in replacement for JWT tokens in any authenticated API call.
+
+### Obtaining your API key
+
+```
+GET /api/getApiKey?pass=your_admin_password
+```
+
+This endpoint requires secondary password verification. The response contains your key:
+
+```json
+{"status": "ok", "data": "a1b2c3d4e5f6..."}
+```
+
+### Using the API key
+
+Pass the key in the `FX_MINER_API_KEY` header on any request that would otherwise require an `Authorization` header:
+
+```
+FX_MINER_API_KEY: a1b2c3d4e5f6...
+```
+
+<Tip>
+  Use an API key rather than storing your admin password in scripts or automation tools. The key can be rotated by calling `getApiKey` again, and it keeps your plaintext password out of configuration files and logs.
+</Tip>
+
+## JWT tokens
+
+JWT tokens are the standard session credential obtained by logging in via `POST /api/login`. They expire after **2 hours**. Pass the token in the `Authorization` header:
+
+```
+Authorization: <your_jwt_token>
+```
+
+To extend a token's lifetime without logging in again, call `POST /api/refreshToken` before it expires. The response contains a new token with a fresh 2-hour window:
+
+```json
+{"status": "ok", "info": "refresh ok", "data": "eyJhbGciOiJIUzI1NiIs..."}
+```
+
+For long-running scripts and integrations, prefer API keys over JWT tokens to avoid managing token expiry.

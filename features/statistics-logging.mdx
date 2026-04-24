@@ -1,0 +1,124 @@
+---
+title: "Monitoring statistics and logs in FXMinerProxy"
+description: "Track real-time and historical hashrate, worker counts, share submissions, and system events across all managed proxies through the FXMinerProxy admin panel."
+---
+
+FXMinerProxy provides real-time and historical monitoring through its admin panel — tracking hashrate, worker counts, share submissions, and system events across all managed proxies. Data is organized by coin, by miner (wallet), and by individual worker (machine), giving you a complete picture of your operation from a high-level dashboard down to per-device diagnostics.
+
+<Note>
+  ASIC miner hashrate is calculated from share difficulty submissions rather than reported directly by the hardware. As a result, there is typically a **10-minute delay** before an ASIC miner's hashrate stabilizes and displays accurately in the panel. Immediately after an ASIC connects, the hashrate reading may appear low or inconsistent until enough shares accumulate for an accurate calculation.
+</Note>
+
+## Dashboard statistics
+
+The main dashboard aggregates data across all configured proxy ports.
+
+**Per-coin summary**
+
+The `statistical` endpoint returns statistics scoped to a specific coin type, including:
+
+- Total combined hashrate across all miners for that coin
+- Number of online miners (currently connected and submitting shares)
+- Number of offline miners (previously seen but no longer connected)
+
+Omit the `coinType` parameter to get a roll-up summary across all coins simultaneously.
+
+**Cross-coin summary**
+
+The `statisticalNotContainCoin` endpoint provides a flat summary that does not break down data by coin type. This is useful for getting a single total worker and hashrate figure across your entire operation regardless of which coins are being mined.
+
+**Historical panel statistics**
+
+Use `statisticalPanelHistory` with a `date` parameter (e.g. `2024-03-10`) to retrieve time-series data for a specific day. The response includes hashrate trends and miner count changes over time, useful for identifying patterns or diagnosing when a drop in performance occurred.
+
+**Kernel name breakdown**
+
+The `workerKernelNameCntStatistical` endpoint shows how many workers are running each mining software kernel — for example, how many machines are running lolMiner versus TeamRedMiner versus XMRig. This helps you understand your fleet composition and identify whether performance issues are isolated to a particular mining client.
+
+## Worker (miner machine) monitoring
+
+Workers are individual miner machines. Each physical machine corresponds to a worker entry identified by its worker name, coin type, listen port, and wallet address.
+
+**Worker list with filtering**
+
+Query the worker list via `/api/workerInfo/:coinType`. Use `ALL_COIN` as the coin type to query across all coins. Available filters:
+
+| Filter | Description |
+|--------|-------------|
+| `workerName` | Fuzzy search by worker name |
+| `minerName` | Fuzzy search by miner (wallet) name |
+| `ipAddress` | Filter by the worker's IP address |
+| `queryPort` | Filter by the proxy listen port (`"0"` = no filter) |
+| `state` | Filter by `online` or `offline` |
+
+Results support pagination via `pageIndex` and `pageMaxSize`, and sorting via `sortType` and `sortValue`.
+
+**Per-worker hashrate history chart**
+
+Use `workerChartHistory` to retrieve time-series hashrate data for a single worker. Specify the `coinType`, `listenPort`, `wallet`, and `workerName` to uniquely identify the machine. The response contains the data points needed to render a hashrate trend graph.
+
+**Worker mining records**
+
+The `getWorkerMiningRecord` endpoint returns share submission logs for a specific worker. Use the `logType` parameter to distinguish between different record categories (accepted shares, rejected shares, etc.). This is the primary tool for investigating why a worker's contribution appears lower than expected.
+
+**Offline worker cleanup**
+
+Over time, offline worker records accumulate in the database. Use the `clearOfflineWorker` action to remove all offline worker entries for a specific coin type. Online workers are not affected.
+
+## Miner (wallet-level) monitoring
+
+Miners are wallet-level aggregations — one miner entry groups all worker machines that share the same wallet address and miner name.
+
+**Miner list**
+
+Query `/api/minerBaseInfo/:coinType` to see wallet-aggregated statistics. Use `ALL_COIN` to view across all coins. Results support search by `minerName`, filtering by port, sorting, and pagination.
+
+**Drill-down to workers**
+
+From a miner entry, use `minerDetailInfo` to see all individual worker machines associated with that miner. Provide the exact `minerName` to retrieve the complete worker list, with pagination support for miners with large numbers of machines.
+
+**6-hour hashrate history per miner**
+
+Use `minerInfoHistory/:coinType` with a `minerName` parameter to retrieve the hashrate history chart for a specific miner over the last 6 hours. This is useful for quickly assessing whether a miner's hashrate has been stable or has fluctuated recently.
+
+## System logs
+
+FXMinerProxy maintains system state logs that record operational events and errors over time.
+
+**State log viewer**
+
+Use `getStateLog` to read the system log with pagination:
+
+| Parameter | Description |
+|-----------|-------------|
+| `cmd` | Command type controlling log query behavior |
+| `index` | Page number, starting from `1` |
+| `pagesSize` | Number of log lines per page |
+
+Use `getLogItemCnt` to get the total log line count and total page count before paginating.
+
+**Log control**
+
+The `logCtl` endpoint accepts an `operate` value to control logging behavior:
+
+| Value | Action |
+|-------|--------|
+| `open` | Start writing log entries to disk |
+| `close` | Stop logging (existing logs are preserved) |
+| `clear` | Delete all log files |
+
+**Per-coin diagnostic log snapshots**
+
+For deeper diagnostics on a specific coin, use `coinLogCreate` to capture a snapshot of the current state. The snapshot is saved and can be retrieved later from the log list (`getCoinLogList`). Snapshots can be deleted when no longer needed.
+
+**Ping test logs**
+
+Use `coinLogPingCreate` to run a connectivity test from the proxy to a pool address and record the results. Provide the `coinType`, the target `poolAddress` (in `host:port` format), and the `listenPort`. This is useful for verifying that your proxy can reach its configured pool and measuring latency.
+
+**Error log download**
+
+The panel provides a direct download link for the error log file, allowing you to retrieve it for offline analysis or to share with support.
+
+## Real-time network traffic
+
+The `getRtNetWorkerData` endpoint returns the current real-time network traffic statistics for the proxy server, including upload and download rates. This data feeds the live network traffic display in the panel dashboard, letting you see at a glance how much data is flowing through the proxy at any given moment.

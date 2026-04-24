@@ -1,0 +1,111 @@
+---
+title: "Manage wallets and pool addresses"
+description: "Store and reuse wallet addresses and pool endpoints across proxy ports, configure pool API integration, and test pool connectivity from the FXMinerProxy panel."
+---
+
+FXMinerProxy lets you save wallet addresses and target pool addresses so they can be selected from dropdown menus when creating or editing proxy ports, rather than typed in manually each time. This page explains the two wallet types, all wallet configuration fields, pool address management, and how to test connectivity to a pool.
+
+## Wallet types
+
+FXMinerProxy has two categories of wallet:
+
+<CardGroup cols={2}>
+  <Card title="Regular wallets" icon="wallet">
+    Bound to a specific coin type. A BTC regular wallet only appears in the wallet dropdown when configuring a BTC proxy port. Managed via `/api/walletAdd`, `/api/walletDel`, and `/api/walletModify`.
+  </Card>
+  <Card title="Global wallets" icon="globe">
+    Not coin-specific. A global wallet is available across all proxy ports regardless of coin. Useful when the same sub-account or address is shared between multiple coins. Managed via `/api/globalWalletAdd`, `/api/globalWalletDel`, and `/api/globalWalletUpdate`.
+  </Card>
+</CardGroup>
+
+Both types share the same set of configuration fields.
+
+## Wallet fields
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `coin_type` | string | Yes | The coin this wallet belongs to, e.g. `BTC`, `ETH`, `KAS`. |
+| `note` | string | Yes | A unique label for this wallet. Used as its identifier in the panel and API. |
+| `account_type` | int | No | `0` = wallet address, `1` = sub-account name. |
+| `wallet_or_sub_account` | string | Yes | The actual wallet address or sub-account name, depending on `account_type`. |
+| `pool_name` | string | No | The pool this wallet is registered with, e.g. `f2pool`, `antpool`, `viabtc`, `poolin`, `btc.com`. Used for third-party API queries. |
+| `pool_api_key` | string | No | API key from the pool provider. Required for querying real-time hashrate and balance data from the pool's API. |
+| `secret_key` | string | No | Secret key required by ViaBTC pool for API access. |
+| `puid` | string | No | PUID required by Poolin and BTC.com pools for API access. |
+| `is_use_pool_api` | bool | No | Set to `true` to enable pool API integration for this wallet. |
+| `is_use_proxy` | bool | No | Set to `true` to route pool API requests through a Socks5 proxy. |
+| `socks5_address` | string | No | Socks5 proxy address in `host:port` format, used when `is_use_proxy` is `true`. |
+| `socks5_user` | string | No | Username for the Socks5 proxy. |
+| `socks5_password` | string | No | Password for the Socks5 proxy. |
+
+<Note>
+The `note` field must be unique within the same coin type. Two regular wallets for BTC cannot share the same note. Global wallets share a separate namespace and must have unique notes among themselves.
+</Note>
+
+### Pool API integration
+
+When `is_use_pool_api` is enabled, FXMinerProxy can fetch real-time hashrate and account balance data directly from the upstream pool's API and display it alongside proxy statistics in the panel. Set `pool_api_key` to the API key you obtained from the pool's website.
+
+If the server running FXMinerProxy cannot reach the pool API directly (for example, due to regional restrictions), enable `is_use_proxy` and provide a reachable Socks5 proxy in `socks5_address`.
+
+```json
+{
+  "coin_type": "BTC",
+  "note": "Main wallet",
+  "account_type": 0,
+  "wallet_or_sub_account": "bc1qyouraddress...",
+  "pool_name": "f2pool",
+  "pool_api_key": "your_f2pool_api_key",
+  "is_use_pool_api": true,
+  "is_use_proxy": false
+}
+```
+
+## Target pool addresses
+
+In addition to wallets, FXMinerProxy lets you save frequently used pool addresses with notes. Saved pool addresses appear in the **Target Pool** dropdown when configuring proxy ports, eliminating the need to retype addresses manually.
+
+Each saved pool address has three fields:
+
+| Field | Description |
+|-------|-------------|
+| `Address` | Full pool address string, e.g. `stratum+tcp://btc.f2pool.com:3333`. |
+| `Note` | A label for this address, unique within the same coin type. |
+| `CoinType` | The coin this pool entry belongs to. |
+
+To add a user pool address:
+
+```http
+POST /api/targetPoolInfoAdd
+Content-Type: application/x-www-form-urlencoded
+
+Address=btc.f2pool.com%3A3333&Note=F2Pool+Main&CoinType=BTC
+```
+
+## Global target pools
+
+Global target pools work like user-defined pool addresses but are shared across all users of the panel. Entries added as global pools appear in the dropdown for every admin and visitor account.
+
+Global pool entries are managed via `/api/globalTargetPoolInfoAdd`, `/api/globalTargetPoolInfoDel`, and `/api/globalTargetPoolInfoUpdate`.
+
+The **merged pool list** — combining user-defined, global, and system preset addresses — is available at `GET /api/targetPoolInfo`.
+
+## Testing pool connectivity
+
+Before using a pool address, you can test whether the proxy server can reach it. The connection test establishes an actual TCP connection to the pool and returns the round-trip latency in milliseconds.
+
+```http
+GET /api/targetConnTest?Address=btc.f2pool.com%3A3333&Coin=BTC
+```
+
+A successful response includes the latency:
+
+```json
+{
+  "status": "ok",
+  "info": "Connection successful",
+  "latency": 45
+}
+```
+
+If the connection fails, the response will indicate the error. Use this test to verify firewall rules, DNS resolution, and network routing before configuring a proxy port.

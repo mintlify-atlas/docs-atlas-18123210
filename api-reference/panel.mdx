@@ -1,0 +1,272 @@
+---
+title: 'Panel and display settings API endpoints'
+description: 'Configure the admin panel web port, language, stats refresh interval, UI display controls, coin and port favorites, and manage the active coin list.'
+---
+
+These endpoints configure the web admin panel itself — ports, language, statistics refresh, and coin/port favorites. They also cover coin management operations that control which cryptocurrencies are active on the panel. Most write operations require admin-level authentication; read operations are available to all logged-in users.
+
+---
+
+## `POST /api/panelSetting`
+
+Modifies the panel configuration, including the admin web port, visitor port, statistics auto-refresh interval, and system language.
+
+**Auth:** Admin
+
+**Request body (form)**
+
+<ParamField body="set_web_port" type="string">
+  Admin web port number, for example `"9101"`.
+</ParamField>
+
+<ParamField body="set_visit_port" type="string">
+  Visitor (read-only) web port number, for example `"9102"`.
+</ParamField>
+
+<ParamField body="set_statistical_time_interval" type="string">
+  Statistics auto-refresh interval in seconds. Defaults to `"30"`.
+</ParamField>
+
+<ParamField body="language" type="string">
+  System UI language. Accepted values: `"zh"` (Chinese) or `"en"` (English).
+</ParamField>
+
+<ParamField body="is_agree_articles" type="string">
+  Whether the user has agreed to the terms of service. Accepted values: `"true"` or `"false"`.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+## `GET /api/getPanelInfo`
+
+Returns panel information. Admins receive the full set of data including port numbers, version, and runtime duration. Visitor-level sessions receive a reduced subset.
+
+**Auth:** Login (visitor or admin)
+
+**Response (admin)**
+
+```json
+{
+  "status": "ok",
+  "data": {
+    "language": "zh",
+    "username": "admin",
+    "version": "3.8.0",
+    "run_time": 86400,
+    "statistical_refresh_time": 30
+  }
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `language` | string | Current UI language (`"zh"` or `"en"`) |
+| `username` | string | Logged-in username |
+| `version` | string | Running FXMinerProxy version |
+| `run_time` | integer | Service uptime in seconds |
+| `statistical_refresh_time` | integer | Dashboard auto-refresh interval in seconds |
+
+---
+
+## `GET /api/getLoginPermissions`
+
+Returns the current user's permission role and application connection information.
+
+**Auth:** Login (visitor or admin)
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "query ok",
+  "data": {
+    "permissions": "admin",
+    "is_franchisee": false,
+    "logo_path": "",
+    "app_name": "1.2.3.4:9101"
+  }
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `permissions` | string | Role of the current session: `"admin"` or `"visit"` |
+| `is_franchisee` | boolean | Whether the instance is running in franchisee mode |
+| `app_name` | string | Connection identifier shown in the panel header |
+
+---
+
+## `GET /api/getUiControl`
+
+Returns the frontend UI display control settings. Currently includes a flag that controls whether fee (dev fee / pool fee) information is hidden from the dashboard.
+
+**Auth:** Login (visitor or admin)
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": {
+    "is_not_display_fee": false
+  }
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `is_not_display_fee` | boolean | When `true`, fee-related information is hidden in the frontend |
+
+---
+
+## `POST /api/coinFavoritesSet`
+
+Marks or unmarks a coin as a favorite. Favorited coins appear prominently on the dashboard homepage.
+
+**Auth:** Admin
+
+**Request body (form)**
+
+<ParamField body="coinType" type="string" required>
+  Coin name to favorite or unfavorite, for example `"BTC"` or `"KAS"`.
+</ParamField>
+
+<ParamField body="isSet" type="string" required>
+  Set to `"1"` to favorite the coin, or `"0"` to remove it from favorites.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+## `POST /api/portFavoritesSet`
+
+Marks or unmarks a proxy port as a favorite. Favorited ports are pinned to the top of the port list in the dashboard.
+
+**Auth:** Admin
+
+**Request body (form)**
+
+<ParamField body="listenPort" type="string" required>
+  The proxy listen port number, for example `"14001"`.
+</ParamField>
+
+<ParamField body="isSet" type="string" required>
+  Set to `"1"` to favorite the port, or `"0"` to remove it from favorites.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+## Coin management
+
+The following endpoints manage which coins are active in the system. Adding a coin enables proxy port creation for that coin type; deleting a coin removes all associated proxy configurations.
+
+---
+
+### `POST /api/addCoins`
+
+Adds a new coin to the system. After adding, you can create proxy ports for that coin type.
+
+**Auth:** Admin
+
+**Request body (form)**
+
+<ParamField body="coin" type="string" required>
+  The coin name to add, for example `"DNX"` or `"ALPH"`.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `DELETE /api/delCoins`
+
+Deletes a coin from the system. This also permanently deletes all proxy port configurations associated with that coin.
+
+**Auth:** Admin
+
+<Warning>
+  This operation is irreversible. All proxy configurations under the deleted coin, including fee settings and worker data, will be permanently removed.
+</Warning>
+
+**Query parameters**
+
+<ParamField query="coin" type="string" required>
+  The coin name to delete, for example `"DNX"`.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `GET /api/getAllCoinName`
+
+Returns a list of all built-in coin names supported by FXMinerProxy.
+
+**Auth:** Login (visitor or admin)
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": ["BTC", "ETH", "ETC", "KAS", "DNX", "ALPH", "..."]
+}
+```
+
+---
+
+### `GET /api/getAddCoinList`
+
+Returns the list of coins that have been added (activated) by the user. Only coins in this list can have proxy ports created under them.
+
+**Auth:** Admin
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": ["BTC", "KAS"]
+}
+```

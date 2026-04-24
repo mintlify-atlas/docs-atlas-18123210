@@ -1,0 +1,134 @@
+{
+  "projectType": "saas",
+  "projectName": "FXMinerProxy",
+  "projectDescription": "A high-performance cryptocurrency mining pool proxy server with fee deduction, tunnel encryption, web admin panel, and cluster management — designed for mining farm operators running on Linux or Windows.",
+  "theme": "aspen",
+  "primaryColor": "#fc8353",
+  "lightColor": null,
+  "darkColor": null,
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart-linux",
+              "quickstart-windows"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/panel-settings",
+              "configuration/proxy-setup",
+              "configuration/fee-deduction",
+              "configuration/wallet-management"
+            ]
+          },
+          {
+            "group": "Features",
+            "pages": [
+              "features/tunnel-encryption",
+              "features/cluster-management",
+              "features/notifications",
+              "features/statistics-logging"
+            ]
+          },
+          {
+            "group": "Operations",
+            "pages": [
+              "operations/security",
+              "operations/backup-migration",
+              "operations/troubleshooting"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "Overview",
+            "pages": [
+              "api-reference/authentication",
+              "api-reference/overview"
+            ]
+          },
+          {
+            "group": "System & Panel",
+            "pages": [
+              "api-reference/system",
+              "api-reference/panel",
+              "api-reference/statistics"
+            ]
+          },
+          {
+            "group": "Proxy & Mining",
+            "pages": [
+              "api-reference/proxy-management",
+              "api-reference/fee-accounts",
+              "api-reference/workers-miners",
+              "api-reference/wallets-pools"
+            ]
+          },
+          {
+            "group": "Advanced",
+            "pages": [
+              "api-reference/tunnel-encryption-api",
+              "api-reference/cluster-control-api",
+              "api-reference/notifications-api"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "Multi-coin mining proxy supporting BTC, ETH, LTC, KAS, XMR, and 30+ cryptocurrencies",
+    "Configurable fee deduction (dev fee) with per-miner and per-wallet override ratios",
+    "Tunnel encryption with ECC P256 Mix and SSL Mix modes to bypass network restrictions",
+    "Web admin panel with real-time hashrate charts, worker statistics, and log viewing",
+    "Cluster management for centralized control of multiple proxy servers",
+    "Secondary password protection and IP whitelist for admin panel security",
+    "Email and ServerChan push notifications for worker offline and system events",
+    "Flight sheet bulk configuration import/export for large farm deployments",
+    "WebSocket SSH terminal built into the web panel",
+    "Supports 10,000+ concurrent miner connections with low CPU overhead"
+  ],
+  "publicApiSurface": [
+    "POST /api/login",
+    "GET /api/getApiKey",
+    "POST /api/refreshToken",
+    "GET /api/statistical",
+    "GET /api/workerInfo/:coinType",
+    "GET /api/minerBaseInfo/:coinType",
+    "POST /api/proxyInfoAdd",
+    "POST /api/proxyInfoModify/:queryPort",
+    "DELETE /api/proxyInfoDelete",
+    "POST /api/proxyInfoSwitch/:queryPort",
+    "POST /api/feeAccountAdd/:queryPort",
+    "POST /api/walletAdd",
+    "GET /api/walletInfoGet",
+    "POST /api/globalWalletAdd",
+    "GET /api/targetPoolInfo",
+    "GET /api/targetConnTest",
+    "POST /api/addTunnelEncryptedApi",
+    "GET /api/getTunnelEncryptedApi",
+    "POST /api/addNetSwap",
+    "GET /api/getSysStatus",
+    "POST /api/panelSetting",
+    "GET /api/getPanelInfo",
+    "POST /api/reboot",
+    "GET /api/checkVersion",
+    "POST /api/proxyInfoBatchUpdate",
+    "POST /api/flightSheetSetAllCoinProxyInfo",
+    "POST /api/remoteControlServerInfoAdd",
+    "GET /api/getRemoteControlServerInfo",
+    "POST /api/eventSwitchSet",
+    "POST /api/notifyInfoAdd",
+    "POST /api/ipWhitelistUpdate"
+  ]
+}

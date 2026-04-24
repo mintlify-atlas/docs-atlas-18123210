@@ -1,0 +1,87 @@
+---
+title: "Configure the FXMinerProxy admin panel"
+description: "Adjust web port, visitor port, statistics refresh interval, language, and browser auto-open settings for the FXMinerProxy admin panel."
+---
+
+The admin panel is your primary interface for managing FXMinerProxy. This page covers every setting on the **Settings** screen: the port the panel listens on, the read-only visitor port, how frequently statistics auto-refresh, the UI language, and whether a browser window opens automatically when the service starts.
+
+<Note>
+Most panel setting changes require a service restart to take effect. After saving, restart FXMinerProxy so the new configuration is loaded.
+</Note>
+
+## Web port
+
+The web port (`set_web_port`) is the HTTP port the admin panel binds to. The default is **9101**. Only users who know the admin credentials can log in through this port.
+
+To change it:
+
+<Steps>
+  <Step title="Open Settings">
+    In the admin panel, click **Settings** in the left navigation.
+  </Step>
+  <Step title="Enter the new port">
+    Type the desired port number in the **Web Port** field. Choose a port that is not already in use by another service.
+  </Step>
+  <Step title="Save and restart">
+    Click **Save**. Restart the FXMinerProxy service to apply the change. The panel will become available at the new port after the restart.
+  </Step>
+</Steps>
+
+```text
+Default: 9101
+API field: set_web_port (string)
+```
+
+## Visitor port
+
+The visitor port (`set_visit_port`) provides read-only access to the panel. Users who log in through the visitor port can see proxy statistics and miner data, but cannot make any configuration changes. Sensitive fields such as wallet addresses are masked in the visitor view.
+
+The default visitor port is **9102**. You can also change the visitor password and port from the **Account Security** section.
+
+```text
+Default: 9102
+API field: set_visit_port (string)
+```
+
+## Statistics refresh interval
+
+The statistics refresh interval (`set_statistical_time_interval`) controls how often the panel automatically reloads miner and hashrate data. The value is in seconds.
+
+The default is **30 seconds**. Lowering this value increases data freshness but also increases the load on both the server and connected browsers. For large deployments with hundreds of miners, a longer interval (60–120 seconds) is recommended.
+
+```text
+Default: 30
+API field: set_statistical_time_interval (string, value in seconds)
+```
+
+## Language
+
+The `language` field switches the admin panel UI between English and Chinese.
+
+| Value | Language |
+|-------|----------|
+| `en`  | English  |
+| `zh`  | Chinese (Simplified) |
+
+The language setting also affects which log files are read by the system (run log selection is language-aware).
+
+```text
+Default: determined by browser locale on first run
+API field: language ("en" or "zh")
+```
+
+## Auto-open browser
+
+When `ui_enable` is set to `true`, FXMinerProxy automatically opens a browser window pointing to the admin panel every time the service starts. This is convenient on desktop installations but should be disabled on headless servers.
+
+To toggle this setting via the API:
+
+```json
+POST /api/setOpenWebUi
+{ "ui_enable": false }
+```
+
+| Value   | Behavior                                  |
+|---------|-------------------------------------------|
+| `true`  | Browser opens automatically on startup    |
+| `false` | No browser is opened; access the panel manually |

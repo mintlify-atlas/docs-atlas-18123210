@@ -1,0 +1,75 @@
+---
+title: "Set up event notifications in FXMinerProxy"
+description: "Configure email (SMTP) or ServerChan push notifications to alert you when miners go offline, proxies are modified, someone logs into the panel, and more."
+---
+
+FXMinerProxy can alert you when important events occur on your proxy server — a miner going offline, a proxy being added or removed, an admin account change, or a new login to the panel. Notifications are delivered via email (SMTP) or ServerChan (Server酱), a WeChat-based push notification service. You choose which channels to enable and which events trigger them.
+
+<Tip>
+  For large mining farms, enabling the `worker_offline_event_open` switch is especially valuable. Getting immediate push notifications when a miner goes offline means you can investigate and resolve hardware or network issues before they affect your overall hashrate for an extended period.
+</Tip>
+
+## Supported notification channels
+
+<CardGroup cols={2}>
+  <Card title="Email (SMTP)" icon="envelope">
+    Send notifications to one or more email addresses using any standard SMTP server. Works with QQ Mail, Gmail, company mail servers, and any other SMTP-compatible service.
+  </Card>
+  <Card title="ServerChan (Server酱)" icon="bell">
+    Push notifications directly to WeChat using a SendKey from [sct.ftqq.com](https://sct.ftqq.com). Ideal for mobile alerts when you are away from your workstation.
+  </Card>
+</CardGroup>
+
+## Configuring email notifications
+
+Navigate to the notification settings in the FXMinerProxy admin panel and fill in the SMTP configuration fields.
+
+| Field | Description | Example |
+|-------|-------------|---------|
+| `host` | SMTP server hostname | `smtp.qq.com` |
+| `port` | SMTP port | `465` (SSL) or `587` (STARTTLS) |
+| `user` | Sender email address | `alerts@example.com` |
+| `pass` | Email password or SMTP auth code | `your-app-password` |
+| `to` | Recipient email address list | `["admin@example.com", "ops@example.com"]` |
+
+Multiple recipient addresses are supported — add as many addresses as needed to the `to` array. All configured recipients receive the same notifications.
+
+**Before saving**, use the **Test** button to send a test email with your current settings. This verifies that your SMTP server, credentials, and recipient addresses are all correct. Fix any issues before saving — otherwise event notifications may silently fail.
+
+Common port choices:
+
+```
+465  — SMTP over SSL (most QQ Mail, 163 Mail setups)
+587  — SMTP with STARTTLS (Gmail and most modern providers)
+25   — Unencrypted SMTP (not recommended)
+```
+
+## Configuring ServerChan
+
+ServerChan (Server酱) delivers push notifications to your WeChat account using a SendKey. To get your SendKey, log in at [sct.ftqq.com](https://sct.ftqq.com) and create a channel.
+
+| Field | Description |
+|-------|-------------|
+| `send_key` | Your SendKey from sct.ftqq.com (e.g. `SCT...`) |
+| `channel` | Push channel number — use `0` for the default channel |
+
+As with email, use the **Test** button to verify your SendKey and confirm that a test message arrives in WeChat before saving the configuration.
+
+## Event switches
+
+Event switches control which events trigger notifications. All channels (email and ServerChan) share the same event switch settings — when an event is enabled, it sends to all configured and active notification channels.
+
+Configure event switches via the `eventSwitchSet` endpoint or from the notification settings page in the panel.
+
+| Switch | Triggers when... |
+|--------|-----------------|
+| `worker_offline_event_open` | A miner machine goes offline |
+| `proxy_add_event_open` | A new proxy port is added |
+| `proxy_del_event_open` | A proxy port is deleted |
+| `proxy_modify_event_open` | A proxy port configuration is changed |
+| `account_modify_event_open` | The admin account username or password is changed |
+| `panel_port_modify_event_open` | The admin panel port number is changed |
+| `security_pass_modify_event_open` | The secondary (2nd) password is changed |
+| `login_event_open` | Someone successfully logs into the admin panel |
+
+Enable only the events relevant to your operation. For most deployments, `worker_offline_event_open`, `login_event_open`, and `account_modify_event_open` are the most actionable.

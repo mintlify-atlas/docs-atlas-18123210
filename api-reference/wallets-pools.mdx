@@ -1,0 +1,607 @@
+---
+title: 'Wallet and pool address API endpoints'
+description: 'Manage global and coin-specific wallet addresses and pool endpoints. Supports pool API integration, Socks5 proxy, and live connectivity testing.'
+---
+
+These endpoints manage wallet addresses and target pool addresses — stored configurations that can be referenced when setting up or modifying proxy ports. Wallets and pool addresses come in two scopes: global (shared across all users of the panel) and regular (coin-specific, per-user).
+
+<Note>
+  Global wallets and global pool addresses are visible to all users of the panel, including visitor accounts. Use the coin-specific (regular) wallet and pool endpoints when you want configurations scoped to a single coin type.
+</Note>
+
+---
+
+## Global wallets
+
+### `POST /api/globalWalletAdd`
+
+Adds a global wallet. Global wallets are not restricted to a specific coin type and can be reused across multiple proxy configurations.
+
+**Auth:** Admin
+
+**Request body (JSON)**
+
+<ParamField body="coin_type" type="string" required>
+  Coin type, for example `"BTC"` or `"ETH"`.
+</ParamField>
+
+<ParamField body="note" type="string" required>
+  Unique label for this wallet. Used to identify the wallet in other API calls.
+</ParamField>
+
+<ParamField body="wallet_or_sub_account" type="string" required>
+  The wallet address or sub-account name.
+</ParamField>
+
+<ParamField body="account_type" type="integer">
+  Account type. `0` = wallet address (default), `1` = sub-account name.
+</ParamField>
+
+<ParamField body="pool_name" type="string">
+  Pool operator name for third-party API queries. Accepted values include `"f2pool"`, `"antpool"`, `"viabtc"`, `"poolin"`, and `"btccom"`.
+</ParamField>
+
+<ParamField body="pool_api_key" type="string">
+  API key from the pool operator, used to query third-party hashrate and balance data.
+</ParamField>
+
+<ParamField body="secret_key" type="string">
+  Secret key required by ViaBTC pool for API access.
+</ParamField>
+
+<ParamField body="puid" type="string">
+  PUID required by Poolin and BTC.com pool APIs.
+</ParamField>
+
+<ParamField body="is_use_pool_api" type="boolean">
+  Set to `true` to enable third-party pool API queries for this wallet.
+</ParamField>
+
+<ParamField body="is_use_proxy" type="boolean">
+  Set to `true` to route pool API requests through a Socks5 proxy.
+</ParamField>
+
+<ParamField body="socks5_address" type="string">
+  Socks5 proxy address in `host:port` format.
+</ParamField>
+
+<ParamField body="socks5_user" type="string">
+  Socks5 proxy username.
+</ParamField>
+
+<ParamField body="socks5_password" type="string">
+  Socks5 proxy password.
+</ParamField>
+
+**Example request body**
+
+```json
+{
+  "coin_type": "BTC",
+  "note": "Main Wallet",
+  "wallet_or_sub_account": "bc1qyourwalletaddress...",
+  "account_type": 0,
+  "pool_name": "f2pool",
+  "pool_api_key": "your_f2pool_api_key",
+  "is_use_pool_api": true
+}
+```
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `POST /api/globalWalletDel`
+
+Deletes a global wallet identified by its note label.
+
+**Auth:** Admin
+
+**Query parameters**
+
+<ParamField query="Note" type="string" required>
+  The unique note label of the wallet to delete, as set when the wallet was created.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `POST /api/globalWalletUpdate`
+
+Updates the configuration of an existing global wallet. Locate the wallet by its current note, then provide the full new configuration.
+
+**Auth:** Admin
+
+**Request body (JSON)**
+
+<ParamField body="query_note" type="string" required>
+  The current note label of the wallet to update.
+</ParamField>
+
+<ParamField body="new_info.coin_type" type="string" required>
+  Updated coin type.
+</ParamField>
+
+<ParamField body="new_info.note" type="string" required>
+  Updated note label.
+</ParamField>
+
+<ParamField body="new_info.wallet_or_sub_account" type="string" required>
+  Updated wallet address or sub-account name.
+</ParamField>
+
+Additional `new_info.*` fields follow the same structure as `POST /api/globalWalletAdd`.
+
+**Example request body**
+
+```json
+{
+  "query_note": "Main Wallet",
+  "new_info": {
+    "coin_type": "BTC",
+    "note": "Main Wallet Updated",
+    "wallet_or_sub_account": "bc1qnewwalletaddress..."
+  }
+}
+```
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `POST /api/globalWalletGet`
+
+Returns all configured global wallets.
+
+**Auth:** Admin
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": [
+    {
+      "coin_type": "BTC",
+      "note": "Main Wallet",
+      "wallet_or_sub_account": "bc1q...",
+      "pool_name": "f2pool"
+    }
+  ]
+}
+```
+
+---
+
+## Regular wallets
+
+Regular wallets are coin-specific and scoped to the current user's configuration.
+
+### `POST /api/walletAdd`
+
+Adds a coin-specific wallet. Accepts the same fields as `POST /api/globalWalletAdd`.
+
+**Auth:** Admin
+
+**Request body (JSON)**
+
+Same fields as [`POST /api/globalWalletAdd`](#post-apiglobalwalletadd).
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `DELETE /api/walletDel`
+
+Deletes a coin-specific wallet. Both `Note` and `CoinType` are required to uniquely identify the wallet.
+
+**Auth:** Admin
+
+**Query parameters**
+
+<ParamField query="Note" type="string" required>
+  Note label of the wallet to delete.
+</ParamField>
+
+<ParamField query="CoinType" type="string" required>
+  Coin type of the wallet, for example `"BTC"`.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `POST /api/walletModify`
+
+Modifies a coin-specific wallet. Locate the wallet by `query_note` and `coin_type`, then provide the full updated configuration in `new_info`.
+
+**Auth:** Admin
+
+**Request body (JSON)**
+
+<ParamField body="query_note" type="string" required>
+  Note label of the wallet to modify.
+</ParamField>
+
+<ParamField body="coin_type" type="string" required>
+  Coin type of the wallet to modify.
+</ParamField>
+
+Additional `new_info.*` fields follow the same structure as `POST /api/walletAdd`.
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `GET /api/walletInfoGet`
+
+Returns coin-specific wallets. Optionally filter by coin type; omit the parameter to return wallets for all coins.
+
+**Auth:** Admin
+
+**Query parameters**
+
+<ParamField query="CoinType" type="string">
+  Coin type filter, for example `"BTC"`. Omit to return wallets for all coin types.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": [
+    {
+      "coin_type": "BTC",
+      "note": "My Wallet",
+      "wallet_or_sub_account": "bc1q...",
+      "is_locked": true
+    }
+  ]
+}
+```
+
+---
+
+## Global pool addresses
+
+### `POST /api/globalTargetPoolInfoAdd`
+
+Adds a global target pool address. Global pool addresses are visible in the target pool dropdown for all users.
+
+**Auth:** Admin
+
+**Request body (Form)**
+
+<ParamField body="Address" type="string" required>
+  Pool address including protocol, for example `"stratum+tcp://btc.f2pool.com:3333"`.
+</ParamField>
+
+<ParamField body="Note" type="string" required>
+  Unique label for this pool entry within the coin type.
+</ParamField>
+
+<ParamField body="CoinType" type="string" required>
+  Coin type this pool address applies to, for example `"BTC"`.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `DELETE /api/globalTargetPoolInfoDel`
+
+Deletes a global pool address identified by its note and coin type.
+
+**Auth:** Admin
+
+**Query parameters**
+
+<ParamField query="Note" type="string" required>
+  Note label of the pool address to delete.
+</ParamField>
+
+<ParamField query="CoinType" type="string" required>
+  Coin type of the pool address.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `POST /api/globalTargetPoolInfoUpdate`
+
+Updates an existing global pool address. Locate by the original note and coin type, then provide the new address and note.
+
+**Auth:** Admin
+
+**Request body (Form)**
+
+<ParamField body="Note" type="string" required>
+  Original note label of the pool address to update.
+</ParamField>
+
+<ParamField body="CoinType" type="string" required>
+  Coin type.
+</ParamField>
+
+<ParamField body="NewAddress" type="string" required>
+  New pool address.
+</ParamField>
+
+<ParamField body="NewNote" type="string" required>
+  New note label.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `POST /api/globalTargetPoolInfoGet`
+
+Returns all global pool addresses. Optionally filter by coin type.
+
+**Auth:** Login (visitor or admin)
+
+**Query parameters**
+
+<ParamField query="coinType" type="string">
+  Coin type filter. Omit to return pool addresses for all coins.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": [
+    {
+      "address": "stratum+tcp://btc.f2pool.com:3333",
+      "note": "F2Pool",
+      "coin_type": "BTC"
+    }
+  ]
+}
+```
+
+---
+
+## User-defined pool addresses
+
+### `POST /api/targetPoolInfoAdd`
+
+Adds a user-defined pool address. Accepts the same fields as `POST /api/globalTargetPoolInfoAdd`.
+
+**Auth:** Admin
+
+**Request body (Form)**
+
+<ParamField body="Address" type="string" required>
+  Pool address including protocol.
+</ParamField>
+
+<ParamField body="Note" type="string" required>
+  Unique label for this pool address within the coin type.
+</ParamField>
+
+<ParamField body="CoinType" type="string" required>
+  Coin type.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `DELETE /api/targetPoolInfoDelete`
+
+Deletes a user-defined pool address.
+
+**Auth:** Admin
+
+**Query parameters**
+
+<ParamField query="Note" type="string" required>
+  Note label of the pool address to delete.
+</ParamField>
+
+<ParamField query="CoinType" type="string" required>
+  Coin type.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `POST /api/targetPoolInfoModify`
+
+Modifies a user-defined pool address.
+
+**Auth:** Admin
+
+**Request body (Form)**
+
+<ParamField body="Note" type="string" required>
+  Original note label of the pool address to modify.
+</ParamField>
+
+<ParamField body="CoinType" type="string" required>
+  Coin type.
+</ParamField>
+
+<ParamField body="NewAddress" type="string" required>
+  Updated pool address.
+</ParamField>
+
+<ParamField body="NewNote" type="string" required>
+  Updated note label.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `GET /api/userTargetPoolInfo`
+
+Returns user-defined pool addresses. Optionally filter by coin type.
+
+**Auth:** Login (visitor or admin)
+
+**Query parameters**
+
+<ParamField query="coinType" type="string">
+  Coin type filter. Omit to return all coin types.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": [ ... ]
+}
+```
+
+---
+
+### `GET /api/targetPoolInfo`
+
+Returns the merged list of all available pool addresses: user-defined, system presets, and global pools combined. This is the source used to populate target pool dropdowns in the panel.
+
+**Auth:** Login (visitor or admin)
+
+**Query parameters**
+
+<ParamField query="coinType" type="string">
+  Coin type filter.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": [ ... ]
+}
+```
+
+---
+
+### `GET /api/targetConnTest`
+
+Tests TCP connectivity to a pool address and returns the measured latency in milliseconds. An actual TCP connection is established to confirm reachability.
+
+**Auth:** Login (visitor or admin)
+
+<Tip>
+  Run a connectivity test before adding a new pool address to a proxy port. This confirms the pool is reachable from your server and gives you a baseline latency measurement.
+</Tip>
+
+**Query parameters**
+
+<ParamField query="Address" type="string" required>
+  Pool address in `host:port` format, for example `"btc.f2pool.com:3333"`.
+</ParamField>
+
+<ParamField query="Coin" type="string" required>
+  Coin name used to select the appropriate connection protocol for the test.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "Connection successful",
+  "latency": 45
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `info` | string | Human-readable result of the connection test |
+| `latency` | integer | Round-trip latency in milliseconds |

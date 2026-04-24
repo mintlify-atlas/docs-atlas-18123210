@@ -1,0 +1,120 @@
+---
+title: "Backup, restore, and migrate FXMinerProxy"
+description: "Download an encrypted configuration backup, restore it on the same or a new server, and safely migrate your activation to a different machine."
+---
+
+FXMinerProxy stores all proxy configurations, wallet settings, and panel preferences in a single server configuration. You can download an AES-encrypted backup of this configuration at any time, restore it after a failure, or use it to carry your entire setup to a new server. The activation system ties a license to a specific machine, so migration requires an explicit release step before re-activating on the new host.
+
+## Downloading a config backup
+
+`GET /download/backup_server` downloads a binary AES-encrypted backup of your entire server configuration. The file includes all proxy port definitions, wallet addresses, fee settings, and panel preferences.
+
+The file is suitable for:
+
+- **Disaster recovery** — restore the exact same configuration if your server fails or data is lost.
+- **Migration** — carry your configuration to a new server without manually recreating every proxy port and wallet.
+
+Authentication is required (admin JWT or API key). Save the downloaded file somewhere safe and outside the server itself.
+
+## Restoring from backup
+
+To restore a backup, upload the file through the panel:
+
+<Steps>
+  <Step title="Open Settings">
+    Navigate to the **Settings** page in the admin panel.
+  </Step>
+  <Step title="Upload the backup file">
+    Use the **Upload backup** option to select the `.backup` file you downloaded previously. You can also call the API directly: `POST /api/uploadServerBackupFile` with the file in the `f1s` multipart field.
+  </Step>
+  <Step title="Restart to apply">
+    The backup is AES-decrypted and written to the system configuration, but changes take effect only after a restart. Restart from the Settings page or via `POST /api/reboot`.
+  </Step>
+</Steps>
+
+The restored configuration exactly mirrors the state at the time the backup was taken, including all proxy ports, wallets, and fee ratios.
+
+## Migrating to a new server
+
+Migration involves releasing the activation on the old server so it can be claimed on the new one. Complete all steps in order — the release step invalidates the old server's activation immediately.
+
+<Warning>
+  Running the migration API permanently invalidates your current machine's activation. Make sure you have your activation code before proceeding — without it you cannot re-activate on the new server.
+</Warning>
+
+<Steps>
+  <Step title="Download a config backup from the old server">
+    Call `GET /download/backup_server` while the old server is still running and save the backup file locally.
+  </Step>
+  <Step title="Release the activation on the old server">
+    Call `POST /api/migration` with the form field `opctl` set to `"yes"` to release the current machine's activation:
+
+    ```
+    POST /api/migration
+    Content-Type: application/x-www-form-urlencoded
+
+    opctl=yes
+    ```
+
+    The response confirms the release. The old server can no longer use the activation code.
+  </Step>
+  <Step title="Install FXMinerProxy on the new server">
+    Follow the standard installation for your platform:
+
+    **Linux:**
+    ```shell
+    bash <(curl -s -L https://raw.githubusercontent.com/FxPool/FXMinerProxy/main/install.sh)
+    ```
+
+    **Windows:** download and unzip `fxminerproxyv3.zip`, then run `run.exe`.
+  </Step>
+  <Step title="Upload the backup to the new server">
+    Log in to the new server's admin panel and upload the backup file via **Settings → Upload backup**, or use `POST /api/uploadServerBackupFile`.
+  </Step>
+  <Step title="Restart the new server">
+    Restart the service to apply the restored configuration. All proxy ports, wallets, and settings from the old server will be active.
+  </Step>
+  <Step title="Re-activate on the new machine">
+    Obtain the new machine's machine code from the panel, then call `POST /api/activation` with your activation code and the new machine code:
+
+    ```
+    POST /api/activation
+    Content-Type: application/x-www-form-urlencoded
+
+    activation_code=YOUR_CODE&machine_code=NEW_MACHINE_CODE
+    ```
+  </Step>
+</Steps>
+
+## Updating FXMinerProxy
+
+### Linux
+
+Run the management script and select **option 2 — Update**:
+
+```shell
+bash <(curl -s -L https://raw.githubusercontent.com/FxPool/FXMinerProxy/main/install.sh)
+```
+
+Alternatively, trigger an update from the panel by first checking for a new version with `GET /api/checkVersion`, then initiating the download with `GET /api/autoUpdateNewVersion?version=<version>&targetFile=<filename>`. A manual restart is required after the update completes.
+
+### Windows
+
+1. Stop the running service (close `run.exe` or stop the process).
+2. Download the latest `fxminerproxyv3.zip` from the [GitHub releases](https://github.com/FxPool/FXMinerProxy/releases).
+3. Extract the zip and replace the existing files in the installation folder.
+4. Start the service again by running `run.exe`.
+
+## Activation
+
+FXMinerProxy's activation system applies to deployments with more than 200 miners. Activating with a valid code reduces the developer fee based on miner count:
+
+| Miners | Developer fee |
+|---|---|
+| No activation (any count) | 0.2% |
+| 200 – 1,000 | 0.18% |
+| 1,000 – 5,000 | 0.15% |
+| 5,000 – 10,000 | 0.1% |
+| > 10,000 | 0.05% |
+
+Each activation code is bound to the machine code of a single server. Transferring to a new machine requires the migration process described above.

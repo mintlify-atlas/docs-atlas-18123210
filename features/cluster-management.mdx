@@ -1,0 +1,71 @@
+---
+title: "Manage multiple proxy servers from one panel"
+description: "Add multiple remote FXMinerProxy servers to one admin panel for centralized monitoring, proxy management, and browser-based SSH terminal access."
+---
+
+FXMinerProxy's cluster management feature (群控) lets you aggregate multiple FXMinerProxy instances into a single admin panel. Instead of opening separate browser tabs for each server, you connect to one primary panel and manage all your remote proxy servers from there — viewing their status, controlling their proxies, and opening terminal sessions without leaving the interface.
+
+<Note>
+  The panel running the cluster management feature must be able to reach each remote server's web panel port over the network. If a remote server is behind a firewall or on a private network that your primary panel cannot reach, it cannot be added to the cluster. Ensure the appropriate ports are open before attempting to add a server.
+</Note>
+
+## Adding a remote server
+
+<Steps>
+  <Step title="Open cluster management">
+    In the FXMinerProxy admin panel, navigate to the cluster management (群控) section.
+  </Step>
+
+  <Step title="Click Add Server">
+    Click the button to add a new remote server. A configuration form will appear.
+  </Step>
+
+  <Step title="Enter the connection protocol">
+    Set `protocol` to `http` or `https` depending on how the remote server's web panel is configured.
+
+    ```
+    Example: http
+    ```
+  </Step>
+
+  <Step title="Enter the server IP address">
+    Provide the `ip_address` of the remote FXMinerProxy server — the IP address your primary panel can reach.
+
+    ```
+    Example: 192.168.1.20
+    ```
+  </Step>
+
+  <Step title="Enter the web panel port">
+    Set `port` to the port number the remote FXMinerProxy web panel is listening on. The default panel port is `9101` unless you have changed it.
+
+    ```
+    Example: 9101
+    ```
+  </Step>
+
+  <Step title="Enter credentials">
+    Provide the `username` and `password` for the admin account on the remote server. FXMinerProxy uses these to authenticate with the remote panel's API.
+  </Step>
+
+  <Step title="Save and verify">
+    Save the configuration. The cluster panel will attempt to connect to the remote server. If successful, the server appears in the cluster list with its current status.
+  </Step>
+</Steps>
+
+## What you can do from the cluster panel
+
+Once a remote server is added to the cluster, you can manage it directly from your primary panel:
+
+- **View server status** — see which remote servers are online and reachable at a glance
+- **Manage proxies on remote servers** — view, add, modify, and delete proxy ports on any connected server without separately logging into each one
+- **Monitor statistics** — check hashrate and worker counts across all managed servers from one location
+- **Remove a server** — disconnect a server from the cluster at any time without affecting the remote server itself
+
+## WebSocket SSH terminal
+
+FXMinerProxy includes a built-in WebSocket SSH terminal accessible directly from the admin panel. This lets you open a full shell session to any server in your cluster without using an external SSH client like PuTTY or a separate terminal application.
+
+The SSH terminal connects via WebSocket and renders a complete interactive terminal in your browser. You can run any command on the remote server — restart services, check system resources, view logs, or make configuration changes — all from within the FXMinerProxy panel interface.
+
+To open a terminal session, select the target server from the cluster list and launch the SSH terminal from the panel. The session is authenticated through the panel's existing admin session, so no additional SSH credentials are required beyond what the server's SSH daemon accepts.

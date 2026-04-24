@@ -1,0 +1,384 @@
+---
+title: "Cluster management and SSH API endpoints"
+description: "Register remote FXMinerProxy servers for central management, and access a WebSocket SSH terminal for direct shell access to any registered server."
+---
+
+FXMinerProxy's cluster control API lets you register remote proxy servers and manage them from a central panel, including a WebSocket-based SSH terminal for direct server access. Once a remote server is registered, it appears in the cluster view and can be monitored and controlled alongside the local instance.
+
+---
+
+## `POST /api/remoteControlServerInfoAdd`
+
+Registers a remote FXMinerProxy server with the local panel. After registration, the remote server appears in the cluster view.
+
+**Auth:** Admin
+
+**Request body (JSON)**
+
+<ParamField body="protocol" type="string" required>
+  Connection protocol for reaching the remote panel. Accepted values: `"http"` or `"https"`.
+</ParamField>
+
+<ParamField body="ip_address" type="string" required>
+  IP address of the remote server.
+</ParamField>
+
+<ParamField body="port" type="integer" required>
+  Web panel port of the remote server, for example `9101`.
+</ParamField>
+
+<ParamField body="username" type="string" required>
+  Admin username on the remote server.
+</ParamField>
+
+<ParamField body="password" type="string" required>
+  Admin password on the remote server. Stored securely and not returned in list responses.
+</ParamField>
+
+**Example request body**
+
+```json
+{
+  "protocol": "http",
+  "ip_address": "192.168.1.10",
+  "port": 9101,
+  "username": "admin",
+  "password": "your_password"
+}
+```
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+## `DELETE /api/remoteControlServerInfoDel`
+
+Removes a registered remote server from the cluster. This does not affect the remote server itself — it only removes the local registration record.
+
+**Auth:** Admin
+
+**Query parameters**
+
+<ParamField query="id" type="string" required>
+  The record ID of the remote server to remove. Obtain this from `GET /api/getRemoteControlServerInfo`.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+## `GET /api/getRemoteControlServerInfo`
+
+Returns all registered remote servers in the cluster. Passwords are not included in the response.
+
+**Auth:** Admin
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": [
+    {
+      "id": 1,
+      "protocol": "http",
+      "ip_address": "192.168.1.10",
+      "port": 9101,
+      "username": "admin"
+    }
+  ]
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `id` | integer | Record ID used to identify this server in delete operations |
+| `protocol` | string | Connection protocol: `"http"` or `"https"` |
+| `ip_address` | string | IP address of the remote server |
+| `port` | integer | Web panel port of the remote server |
+| `username` | string | Admin username on the remote server |
+
+---
+
+## `GET /api/ssh` (WebSocket)
+
+Establishes a WebSocket SSH session to the local server, enabling a web-based terminal in the admin panel. The WebSocket connection proxies a full interactive SSH shell session.
+
+**Auth:** Admin
+
+<Warning>
+  WebSocket connections cannot carry custom HTTP headers at upgrade time in all clients. Pass your JWT token or API Key as a query parameter (`Authorization` or `FX_MINER_API_KEY`) rather than in a header when connecting to this endpoint.
+</Warning>
+
+Connect using a WebSocket client:
+
+```
+ws://your-server:9101/api/ssh?Authorization=eyJhbGciOiJIUzI1NiIs...
+```
+
+After the connection is established, the server proxies an SSH session to the local machine. The web terminal in the admin panel uses this endpoint to provide direct shell access without requiring a separate SSH client.
+
+---
+
+## Account security endpoints
+
+The following endpoints manage admin credentials and API access tokens. They are relevant for automation pipelines that need to rotate credentials or refresh sessions programmatically.
+
+---
+
+### `POST /api/setUserLoginInfo`
+
+Changes the admin username and/or password.
+
+**Auth:** Admin (secondary password required)
+
+**Request body (form)**
+
+<ParamField body="old_password" type="string" required>
+  The current admin password, used to confirm the change.
+</ParamField>
+
+<ParamField body="new_username" type="string">
+  New admin username. Omit to keep the current username.
+</ParamField>
+
+<ParamField body="new_password" type="string">
+  New admin password. Omit to keep the current password.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `GET /api/getApiKey`
+
+Returns the permanent API Key for programmatic access. The key never expires and always grants admin-level permissions.
+
+**Auth:** Admin (secondary password required)
+
+**Query parameters**
+
+<ParamField query="pass" type="string" required>
+  The admin password, used to authorize key retrieval.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": "a1b2c3d4e5f6..."
+}
+```
+
+Pass the returned key in the `FX_MINER_API_KEY` header on subsequent requests. See [Authenticate with the FXMinerProxy API](/api-reference/authentication) for details.
+
+---
+
+### `POST /api/refreshToken`
+
+Exchanges the current JWT token for a new one without requiring re-authentication. Call this before the 2-hour token expiry to maintain an uninterrupted session.
+
+**Auth:** Login (visitor or admin)
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": "eyJhbGciOiJIUzI1NiIs..."
+}
+```
+
+Replace your current token with the returned value and continue using it in the `Authorization` header.
+
+---
+
+### `POST /api/ipWhitelistUpdate`
+
+Replaces the entire IP whitelist with the supplied list. This is a full replacement — any addresses not included in the request are removed.
+
+**Auth:** Admin (secondary password required)
+
+**Request body (JSON)**
+
+<ParamField body="list" type="string[]" required>
+  Complete list of allowed IP addresses or CIDR ranges. An empty array clears the whitelist entirely.
+</ParamField>
+
+**Example request body**
+
+```json
+{
+  "list": ["192.168.1.100", "10.0.0.0/24"]
+}
+```
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `POST /api/ipWhitelistCtl`
+
+Toggles the IP whitelist enforcement on or off. Disabling the whitelist requires secondary password verification.
+
+**Auth:** Admin (secondary password required to disable)
+
+**Request body (form)**
+
+<ParamField body="ctl" type="string" required>
+  Set to `"true"` to enable whitelist enforcement, or `"false"` to disable it.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `GET /api/getIpWhitelist`
+
+Returns the current IP whitelist configuration, including the list of allowed addresses and whether enforcement is active.
+
+**Auth:** Admin
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": ["192.168.1.100", "10.0.0.0/24"]
+}
+```
+
+---
+
+## File management endpoints
+
+The following endpoints handle configuration backup, restoration, and instance activation.
+
+---
+
+### `POST /api/uploadServerBackupFile`
+
+Restores a configuration backup from a `.backup` file. The uploaded configuration takes effect after the service is restarted.
+
+**Auth:** Admin
+
+**Request body (multipart form)**
+
+<ParamField body="f1s" type="file" required>
+  The `.backup` file to restore. Must be a valid FXMinerProxy AES-encrypted backup file.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "Upload successful, effective after restart"
+}
+```
+
+---
+
+### `GET /download/backup_server`
+
+Downloads an AES-encrypted backup of the current server configuration. Store this file securely — it contains all proxy, wallet, and account settings.
+
+**Auth:** Admin
+
+**Example**
+
+```bash
+curl http://your-server:9101/download/backup_server \
+  -H "Authorization: eyJhbGciOiJIUzI1NiIs..." \
+  -o config_backup.backup
+```
+
+---
+
+### `POST /api/activation`
+
+Activates the FXMinerProxy instance using an activation code and the machine's hardware code.
+
+**Auth:** Admin
+
+**Request body (form)**
+
+<ParamField body="activation_code" type="string" required>
+  The activation code provided after purchase.
+</ParamField>
+
+<ParamField body="machine_code" type="string" required>
+  The hardware identifier for the current machine. Visible in the panel's activation screen.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `POST /api/migration`
+
+Releases the activation binding from the current machine, allowing the license to be activated on a new server. This operation is irreversible — the current machine will be deactivated immediately.
+
+**Auth:** Admin
+
+<Warning>
+  Migration permanently invalidates the current machine's activation. The service will stop accepting connections until the license is activated on a new machine. Ensure the new server is ready before calling this endpoint.
+</Warning>
+
+**Request body (form)**
+
+<ParamField body="opctl" type="string" required>
+  Confirmation value. Must be `"yes"` to proceed with migration.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```

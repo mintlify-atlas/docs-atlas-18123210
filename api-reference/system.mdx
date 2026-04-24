@@ -1,0 +1,316 @@
+---
+title: 'System management API endpoints'
+description: 'Control system-level operations: service restarts, version checks, runtime status, real-time network traffic, and advanced parameter configuration.'
+---
+
+These endpoints control system-level operations — restarting the service, checking for updates, viewing system status, and configuring advanced parameters. Most endpoints require admin-level authentication. Use these endpoints to manage the lifecycle and runtime behavior of the FXMinerProxy service.
+
+---
+
+## `POST /api/reboot`
+
+Restarts the FXMinerProxy service. Before exiting, the server clears the panel refresh time and caches current state. The process exits after 1 second and is automatically restarted by the daemon.
+
+**Auth:** Admin
+
+<Note>
+  This only restarts the FXMinerProxy process. The host OS continues running. A daemon process must be configured to auto-restart the service.
+</Note>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "System is rebooting..."
+}
+```
+
+---
+
+## `POST /api/shutdown`
+
+Executes an OS-level shutdown command on the host machine.
+
+- **Windows:** `shutdown /s`
+- **Linux / macOS:** `shutdown -h now`
+
+**Auth:** Login (visitor or admin)
+
+<Warning>
+  This shuts down the host operating system, not just the proxy service. All connected miners will be disconnected and the server will go offline.
+</Warning>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "shutdown success"
+}
+```
+
+---
+
+## `GET /api/checkVersion`
+
+Fetches the latest version from the remote update server and compares it against the currently running version. If a newer version is available, the response includes release notes.
+
+**Auth:** Login (visitor or admin)
+
+**Response — already up to date**
+
+```json
+{
+  "status": "ok",
+  "info": "Already the latest version"
+}
+```
+
+**Response — update available**
+
+```json
+{
+  "status": "ok",
+  "info": "New version 3.9.0 is available. Changes: ..."
+}
+```
+
+---
+
+## `GET /api/autoUpdateNewVersion`
+
+Downloads the specified version binary and replaces the currently running program file. A manual restart is required after this call completes for the update to take effect.
+
+**Auth:** Admin
+
+<Warning>
+  This replaces the running binary on disk. You must call `POST /api/reboot` afterward to load the new version. Ensure you have verified the target version and filename before calling this endpoint.
+</Warning>
+
+**Query parameters**
+
+<ParamField query="version" type="string" required>
+  Target version number to download, for example `"3.8.0"`.
+</ParamField>
+
+<ParamField query="targetFile" type="string" required>
+  Target binary filename matching the current platform, for example `"fxminerproxyv3_linux_amd64"`.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "update self success"
+}
+```
+
+---
+
+## `GET /api/getServerTime`
+
+Returns the server's current Unix timestamp in seconds. Use this to synchronize client-side clocks with the server.
+
+**Auth:** Admin
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": 1710000000
+}
+```
+
+---
+
+## `GET /api/getSysStatus`
+
+Returns runtime status information for the FXMinerProxy service, including the first run timestamp, reboot count, and the last refresh time.
+
+**Auth:** Login (visitor or admin)
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "query ok",
+  "data": {
+    "sys_first_run_time": 1700000000,
+    "refresh_time": 1710000000
+  }
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `sys_first_run_time` | Unix timestamp | Time of first recorded service start |
+| `refresh_time` | Unix timestamp | Last panel data refresh time |
+
+---
+
+## `GET /api/getRtNetWorkerData`
+
+Returns real-time network traffic statistics, including current upload and download rates for the proxy service.
+
+**Auth:** Admin
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": { ... }
+}
+```
+
+---
+
+## `POST /api/setSysAdvancedParameterScript`
+
+Sets the system-level advanced parameter script. This is a custom instruction string that controls underlying proxy behavior. The format is specific to the internal configuration engine.
+
+**Auth:** Admin
+
+**Request body (JSON)**
+
+<ParamField body="advanced_parameter_string" type="string" required>
+  The advanced parameter script content as a custom instruction string.
+</ParamField>
+
+**Example request body**
+
+```json
+{
+  "advanced_parameter_string": "your_custom_instructions_here"
+}
+```
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+## `GET /api/getSysAdvancedParameterScript`
+
+Retrieves the currently configured system advanced parameter script.
+
+**Auth:** Admin
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": "your_custom_instructions_here"
+}
+```
+
+---
+
+## `POST /api/setTeslaKernelReportTime`
+
+Sets the data reporting interval for Tesla tunnel-encrypted kernel clients. This controls how frequently connected Tesla clients send status reports back to the server.
+
+**Auth:** Admin
+
+<Tip>
+  Set the interval between 10 and 300 seconds. Lower values increase reporting frequency but add network overhead. Higher values reduce overhead but delay status updates.
+</Tip>
+
+**Request body (JSON)**
+
+<ParamField body="time" type="uint32" required>
+  Reporting interval in seconds. Recommended range: 10–300.
+</ParamField>
+
+**Example request body**
+
+```json
+{
+  "time": 30
+}
+```
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+## `GET /api/getTeslaKernelReportTime`
+
+Returns the current Tesla tunnel kernel client reporting interval configuration.
+
+**Auth:** Admin
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": { ... }
+}
+```
+
+---
+
+## `POST /api/setOpenWebUi`
+
+Controls whether FXMinerProxy automatically opens a browser window pointing to the admin panel when the service starts.
+
+**Auth:** Admin
+
+**Request body (JSON)**
+
+<ParamField body="ui_enable" type="boolean" required>
+  Set to `true` to auto-open the browser on startup, or `false` to disable.
+</ParamField>
+
+**Example request body**
+
+```json
+{
+  "ui_enable": false
+}
+```
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+## `GET /api/getOpenWebUi`
+
+Returns the current setting for whether the browser is auto-opened on service startup.
+
+**Auth:** Admin
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": { ... }
+}
+```

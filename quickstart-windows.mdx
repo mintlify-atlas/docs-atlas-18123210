@@ -1,0 +1,58 @@
+---
+title: "Install FXMinerProxy on Windows"
+description: "Step-by-step guide to downloading, extracting, and running FXMinerProxy on Windows 8+ or Windows Server 2012, including the run.exe watchdog launcher."
+---
+
+FXMinerProxy for Windows is distributed as a ZIP archive. There is no traditional installer — you extract the archive and launch a single executable to start the proxy and its web admin panel. The setup process takes only a few minutes on any supported version of Windows.
+
+<Warning>
+  FXMinerProxy must be run with **Administrator** privileges. Right-click `run.exe` and select "Run as administrator," or launch your terminal as Administrator before running it. Without elevated permissions the proxy will fail to bind to network ports.
+</Warning>
+
+## Requirements
+
+- **Permission:** Administrator
+- **Supported OS:** Windows 8 or later
+- **Recommended OS:** Windows Server 2012
+
+## Installation Steps
+
+<Steps>
+  <Step title="Download the latest release">
+    Download the Windows ZIP package from GitHub releases:
+
+    [fxminerproxyv3windows.zip](https://github.com/FxPool/FXMinerProxy/releases/download/v15.8.5@260410/fxminerproxyv3windows.zip)
+
+    For older versions, browse the full [GitHub releases page](https://github.com/FxPool/FXMinerProxy/releases).
+  </Step>
+
+  <Step title="Extract the ZIP file">
+    Right-click `fxminerproxyv3windows.zip` and select **Extract All**, or use any archive tool such as 7-Zip or WinRAR. Extract to a location of your choice.
+  </Step>
+
+  <Step title="Open the fxminerproxyv3 folder">
+    After extraction you will see a folder named `fxminerproxyv3`. Open it — this folder contains the proxy binary and `run.exe`.
+  </Step>
+
+  <Step title="Launch run.exe">
+    Double-click `run.exe` (or right-click → **Run as administrator**) to start FXMinerProxy.
+
+    <Note>
+      **Always launch via `run.exe`, not the main proxy binary directly.** `run.exe` is a watchdog daemon: it monitors the proxy process and automatically restarts it if it ever crashes, ensuring the service stays online without manual intervention. Launching the main binary directly bypasses this protection.
+    </Note>
+
+    A console window will open showing startup output.
+  </Step>
+
+  <Step title="Access the admin panel">
+    On first run, FXMinerProxy generates a **random port, username, and password** for the web admin panel and prints them to the console window. Note these values before the window scrolls.
+
+    Open a browser and navigate to:
+
+    ```
+    http://127.0.0.1:<printed-port>
+    ```
+
+    Log in with the credentials shown in the console. If you need to retrieve them later, check the `localconfig.json` file inside the `fxminerproxyv3` folder.
+  </Step>
+</Steps>

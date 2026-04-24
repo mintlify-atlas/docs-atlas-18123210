@@ -1,0 +1,91 @@
+---
+title: "FXMinerProxy REST API reference overview"
+description: "FXMinerProxy exposes 80+ REST endpoints for proxy management, worker monitoring, wallet configuration, and system control, all served on the admin panel port."
+---
+
+FXMinerProxy exposes a REST API for programmatic control of all proxy, miner, wallet, and system management operations. The API is served on the same port as the admin panel (default `9101`). Every operation available in the web UI is also available through the API, making it suitable for automation, monitoring, and integration with external tools.
+
+## Base URL
+
+```
+http://your-server-ip:9101
+```
+
+If you have configured HTTPS, use `https://` instead. The visitor read-only API is served on a separate port (default `9102`).
+
+## Authentication
+
+All endpoints that require authentication accept a JWT token or a permanent API Key. See [Authenticate with the FXMinerProxy API](/api-reference/authentication) for details on obtaining credentials and passing them in requests.
+
+## Response format
+
+All responses return JSON. A successful response always includes `"status": "ok"`:
+
+```json
+{
+  "status": "ok",
+  "info": "Operation successful",
+  "data": { }
+}
+```
+
+Error responses from authentication failures return HTTP `400`:
+
+```json
+{
+  "code": 400,
+  "message": "Session expired, please re-login"
+}
+```
+
+Most endpoints return a top-level `data` field containing the result payload. List endpoints include a `total` count alongside the result array.
+
+## API groups
+
+The API is organized into functional groups. The table below summarizes each group and links to its reference page.
+
+<Columns cols={2}>
+  <Card title="System & Panel" icon="server" href="/api-reference/system">
+    System reboot, version check, advanced parameter configuration, panel settings, and display preferences.
+  </Card>
+  <Card title="Statistics" icon="chart-bar" href="/api-reference/statistics">
+    Panel-level statistics, historical hashrate data, and worker counts grouped by kernel name.
+  </Card>
+  <Card title="Proxy Management" icon="shuffle" href="/api-reference/proxy-management">
+    Create, modify, delete, and toggle proxy ports. Includes batch update and flight sheet import/export.
+  </Card>
+  <Card title="Fee Accounts" icon="percent" href="/api-reference/fee-accounts">
+    Add, remove, and modify fee (dev fee) accounts on a per-proxy-port basis.
+  </Card>
+  <Card title="Workers & Miners" icon="cpu" href="/api-reference/workers-miners">
+    Query worker lists and miner aggregates, retrieve hashrate history, and access per-worker mining records.
+  </Card>
+  <Card title="Wallets & Pools" icon="wallet" href="/api-reference/wallets-pools">
+    Wallet CRUD (global and coin-specific), pool address management, and live connection testing.
+  </Card>
+  <Card title="Tunnel Encryption" icon="lock" href="/api-reference/tunnel-encryption-api">
+    Manage encrypted API tunnel ports and send commands to remote tunnel clients.
+  </Card>
+  <Card title="Cluster Control" icon="network" href="/api-reference/cluster-control-api">
+    Add and manage remote proxy servers from a central panel, including WebSocket SSH terminal access.
+  </Card>
+  <Card title="Notifications" icon="bell" href="/api-reference/notifications-api">
+    Configure email (SMTP) and ServerChan push notifications, and control per-event notification switches.
+  </Card>
+</Columns>
+
+The API currently has over 80 endpoints across all groups.
+
+## WebSocket endpoints
+
+Several endpoints use the WebSocket protocol instead of standard HTTP. These are identified by a `ws:` prefix in the API docs and require the auth token to be passed as a query parameter (since WebSocket connections cannot carry custom headers at connection time).
+
+| Endpoint | Description |
+|----------|-------------|
+| `/api/autoUpdateNewVersionWck` | Real-time update download progress stream |
+| `/api/workerWckLog` | Real-time worker log stream. After connecting, send `signature:<md5_hex>` to authenticate before the bidirectional channel opens. |
+| `/api/ssh` | WebSocket SSH terminal for remote server access |
+
+<Info>
+For WebSocket endpoints, pass your JWT token or API Key as query parameters (`Authorization` or `FX_MINER_API_KEY`) since WebSocket upgrade requests do not support custom headers.
+</Info>

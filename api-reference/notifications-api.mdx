@@ -1,0 +1,333 @@
+---
+title: "Event notifications API endpoints"
+description: "Configure email (SMTP) and ServerChan push notification channels, then control which system events trigger those notifications using per-event switches."
+---
+
+These endpoints configure event-based notifications delivered via email (SMTP) or ServerChan (Server酱) push — and control which events trigger those notifications. Notifications are sent when events occur on the proxy, such as a miner going offline, a proxy port being added, or an admin login. Each channel is configured and tested independently.
+
+---
+
+## Email notifications
+
+### `POST /api/emailSendTest`
+
+Sends a test email using the provided SMTP configuration. Use this to verify your mail server settings before saving them with `notifyInfoAdd`.
+
+**Auth:** Admin
+
+<Tip>
+  Always test your SMTP configuration with this endpoint before saving it. A successful test email confirms that the host, port, credentials, and recipient addresses are all correct.
+</Tip>
+
+**Request body (JSON)**
+
+<ParamField body="host" type="string" required>
+  SMTP server hostname, for example `"smtp.qq.com"` or `"smtp.gmail.com"`.
+</ParamField>
+
+<ParamField body="port" type="string" required>
+  SMTP server port, for example `"465"` (SSL) or `"587"` (STARTTLS).
+</ParamField>
+
+<ParamField body="user" type="string" required>
+  Sender email address used to authenticate with the SMTP server.
+</ParamField>
+
+<ParamField body="pass" type="string" required>
+  Password or SMTP auth code for the sender account.
+</ParamField>
+
+<ParamField body="to" type="string[]" required>
+  List of recipient email addresses, for example `["admin@example.com"]`.
+</ParamField>
+
+**Example request body**
+
+```json
+{
+  "host": "smtp.qq.com",
+  "port": "465",
+  "user": "sender@qq.com",
+  "pass": "your_smtp_auth_code",
+  "to": ["admin@example.com"]
+}
+```
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `POST /api/notifyInfoAdd`
+
+Saves the email notification configuration. This replaces any previously saved email settings.
+
+**Auth:** Admin (secondary password required)
+
+**Request body (JSON)**
+
+The request body uses the same fields as `emailSendTest`: `host`, `port`, `user`, `pass`, and `to`.
+
+**Example request body**
+
+```json
+{
+  "host": "smtp.qq.com",
+  "port": "465",
+  "user": "sender@qq.com",
+  "pass": "your_smtp_auth_code",
+  "to": ["admin@example.com", "ops@example.com"]
+}
+```
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `GET /api/notifyInfoGet`
+
+Returns the currently saved email notification configuration. The password field is masked in the response.
+
+**Auth:** Admin
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": {
+    "host": "smtp.qq.com",
+    "port": "465",
+    "user": "sender@qq.com",
+    "pass": "***",
+    "to": ["admin@example.com"]
+  }
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `host` | string | SMTP server hostname |
+| `port` | string | SMTP server port |
+| `user` | string | Sender email address |
+| `pass` | string | Password field — always returned as `"***"` for security |
+| `to` | string[] | List of recipient email addresses |
+
+---
+
+## ServerChan notifications
+
+ServerChan (Server酱) is a push notification service that delivers messages to WeChat or other channels via a SendKey. Obtain a SendKey from [sct.ftqq.com](https://sct.ftqq.com).
+
+---
+
+### `POST /api/serverSctSendTest`
+
+Sends a test message via ServerChan to verify that the SendKey and channel are configured correctly.
+
+**Auth:** Admin
+
+**Request body (JSON)**
+
+<ParamField body="send_key" type="string" required>
+  Your ServerChan SendKey, obtained from sct.ftqq.com. Begins with `"SCT"`.
+</ParamField>
+
+<ParamField body="channel" type="integer">
+  Push channel identifier. Defaults to `0` (the account's default channel). Refer to the ServerChan documentation for available channel IDs.
+</ParamField>
+
+**Example request body**
+
+```json
+{
+  "send_key": "SCTxxxxxxxxxxxxxx",
+  "channel": 0
+}
+```
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `POST /api/serverSctInfoAdd`
+
+Saves the ServerChan notification configuration. This replaces any previously saved ServerChan settings.
+
+**Auth:** Admin (secondary password required)
+
+**Request body (JSON)**
+
+The request body uses the same fields as `serverSctSendTest`: `send_key` and `channel`.
+
+**Example request body**
+
+```json
+{
+  "send_key": "SCTxxxxxxxxxxxxxx",
+  "channel": 0
+}
+```
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `GET /api/serverSctInfoGet`
+
+Returns the currently saved ServerChan notification configuration.
+
+**Auth:** Admin
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": {
+    "send_key": "SCTxxxxxxxxxxxxxx",
+    "channel": 0
+  }
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `send_key` | string | ServerChan SendKey |
+| `channel` | integer | Push channel identifier |
+
+---
+
+## Event switches
+
+Event switches control which system events trigger notification delivery. Each switch maps to a specific event type. When a switch is enabled and a notification channel (email or ServerChan) is saved, FXMinerProxy sends a notification whenever that event occurs.
+
+<Note>
+  Notifications are only sent when two conditions are met: the relevant event switch is enabled, and at least one notification channel (email or ServerChan) is configured and saved. Enabling an event switch without a saved channel has no effect.
+</Note>
+
+---
+
+### `POST /api/eventSwitchSet`
+
+Sets the enabled/disabled state for each event notification switch. Send only the fields you want to change — omitted fields retain their current state.
+
+**Auth:** Admin (secondary password required)
+
+**Request body (JSON)**
+
+<ParamField body="worker_offline_event_open" type="boolean">
+  Send a notification when a miner worker goes offline.
+</ParamField>
+
+<ParamField body="proxy_add_event_open" type="boolean">
+  Send a notification when a new proxy port is added.
+</ParamField>
+
+<ParamField body="proxy_del_event_open" type="boolean">
+  Send a notification when a proxy port is deleted.
+</ParamField>
+
+<ParamField body="proxy_modify_event_open" type="boolean">
+  Send a notification when a proxy port configuration is modified.
+</ParamField>
+
+<ParamField body="account_modify_event_open" type="boolean">
+  Send a notification when account credentials are modified.
+</ParamField>
+
+<ParamField body="panel_port_modify_event_open" type="boolean">
+  Send a notification when the admin panel port is changed.
+</ParamField>
+
+<ParamField body="security_pass_modify_event_open" type="boolean">
+  Send a notification when the secondary (security) password is changed.
+</ParamField>
+
+<ParamField body="login_event_open" type="boolean">
+  Send a notification when an admin login occurs.
+</ParamField>
+
+**Example request body**
+
+```json
+{
+  "worker_offline_event_open": true,
+  "login_event_open": true,
+  "proxy_add_event_open": false,
+  "proxy_del_event_open": false
+}
+```
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `GET /api/eventSwitchGet`
+
+Returns the current enabled/disabled state of all event notification switches.
+
+**Auth:** Admin (secondary password required)
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": {
+    "worker_offline_event_open": true,
+    "proxy_add_event_open": false,
+    "proxy_del_event_open": false,
+    "proxy_modify_event_open": false,
+    "account_modify_event_open": true,
+    "panel_port_modify_event_open": false,
+    "security_pass_modify_event_open": true,
+    "login_event_open": true
+  }
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `worker_offline_event_open` | boolean | Miner worker offline notification |
+| `proxy_add_event_open` | boolean | Proxy port added notification |
+| `proxy_del_event_open` | boolean | Proxy port deleted notification |
+| `proxy_modify_event_open` | boolean | Proxy port modified notification |
+| `account_modify_event_open` | boolean | Account credentials modified notification |
+| `panel_port_modify_event_open` | boolean | Panel port changed notification |
+| `security_pass_modify_event_open` | boolean | Secondary password changed notification |
+| `login_event_open` | boolean | Admin login notification |

@@ -1,0 +1,301 @@
+---
+title: "Tunnel encryption API endpoints"
+description: "Manage encrypted tunnel ports that accept obfuscated miner connections, push update notifications to connected clients, and download client config files."
+---
+
+These endpoints manage tunnel encrypted API ports — listeners that accept encrypted connections from mining clients to bypass network restrictions or traffic filtering. Each tunnel port pairs an encryption type (ECC P256 Mix or SSL Mix) with a local proxy address, allowing miners to connect through an encrypted channel without exposing the underlying Stratum protocol.
+
+---
+
+## `POST /api/addTunnelEncryptedApi`
+
+Adds a new tunnel encrypted port listener. Miners connect to this port using a matching client config file downloaded from the server.
+
+**Auth:** Admin
+
+<Warning>
+  When using `sslmix` encryption, you must supply a valid domain name with a DNS record pointing to your server. A proper TLS certificate is required for the encrypted connection to succeed — either auto-provisioned via Let's Encrypt (`CertMode: "auto"`) or uploaded manually (`CertMode: "manual"`).
+</Warning>
+
+**Request body (form)**
+
+<ParamField body="listenPort" type="string" required>
+  Port number the tunnel listener will bind to, for example `"15000"`.
+</ParamField>
+
+<ParamField body="ApiAddress" type="string" required>
+  Your server's public IP address that mining clients connect to. This is embedded in the client config file.
+</ParamField>
+
+<ParamField body="EncType" type="string" required>
+  Encryption type. Accepted values: `"eccp256mix"` (ECC P256 Mix) or `"sslmix"` (SSL/TLS Mix).
+</ParamField>
+
+<ParamField body="MixClientAppName" type="string">
+  Display name shown in the client application's UI when miners connect.
+</ParamField>
+
+<ParamField body="customLocalAddress" type="string">
+  Override the local proxy address that the tunnel port forwards to. Defaults to the automatically detected local address if omitted.
+</ParamField>
+
+<ParamField body="notifyText" type="string">
+  A message string pushed to mining clients when they connect to this tunnel port.
+</ParamField>
+
+<ParamField body="Domain" type="string">
+  TLS domain name. Required when `EncType` is `"sslmix"`. Must have a valid DNS A record pointing to your server.
+</ParamField>
+
+<ParamField body="CertPEM" type="string">
+  Certificate PEM content. Only used when `CertMode` is `"manual"`.
+</ParamField>
+
+<ParamField body="KeyPEM" type="string">
+  Private key PEM content. Only used when `CertMode` is `"manual"`.
+</ParamField>
+
+<ParamField body="CertMode" type="string">
+  Certificate provisioning mode. Accepted values: `"auto"` (auto-provision via Let's Encrypt) or `"manual"` (provide your own certificate via `CertPEM` and `KeyPEM`).
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+## `DELETE /api/delTunnelEncryptedApi`
+
+Removes a tunnel encrypted port listener. All miners connected to this port will be disconnected.
+
+**Auth:** Admin
+
+**Query parameters**
+
+<ParamField query="DelPort" type="string" required>
+  The tunnel listen port to delete, for example `"15000"`.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+## `POST /api/modifyTunnelEncryptedApi`
+
+Modifies an existing tunnel encrypted port configuration. To change the port number itself, supply a different value in `newPort`. All other fields follow the same rules as `addTunnelEncryptedApi`.
+
+**Auth:** Admin
+
+**Request body (form)**
+
+<ParamField body="oldPort" type="string" required>
+  The current port number of the tunnel to modify.
+</ParamField>
+
+<ParamField body="newPort" type="string" required>
+  The new port number. Supply the same value as `oldPort` to keep the port number unchanged.
+</ParamField>
+
+<ParamField body="ApiAddress" type="string">
+  Updated public IP address embedded in the client config file.
+</ParamField>
+
+<ParamField body="EncType" type="string">
+  Updated encryption type: `"eccp256mix"` or `"sslmix"`.
+</ParamField>
+
+<ParamField body="MixClientAppName" type="string">
+  Updated display name shown in the client application.
+</ParamField>
+
+<ParamField body="customLocalAddress" type="string">
+  Updated local proxy address override.
+</ParamField>
+
+<ParamField body="notifyText" type="string">
+  Updated connection notification message.
+</ParamField>
+
+<ParamField body="Domain" type="string">
+  Updated TLS domain name. Required if changing to or staying on `sslmix`.
+</ParamField>
+
+<ParamField body="CertPEM" type="string">
+  Updated certificate PEM content (manual cert mode).
+</ParamField>
+
+<ParamField body="KeyPEM" type="string">
+  Updated private key PEM content (manual cert mode).
+</ParamField>
+
+<ParamField body="CertMode" type="string">
+  Updated certificate mode: `"auto"` or `"manual"`.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+## `GET /api/getTunnelEncryptedApi`
+
+Returns a list of all configured tunnel encrypted ports and their settings.
+
+**Auth:** Login (visitor or admin)
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": [
+    {
+      "listen_port": 15000,
+      "api_address": "1.2.3.4",
+      "enc_type": "eccp256mix",
+      "mix_client_app_name": "MyProxy",
+      "custom_local_address": "",
+      "notify_text": "Welcome",
+      "domain": "",
+      "cert_mode": "auto"
+    }
+  ]
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `listen_port` | integer | The tunnel listener port number |
+| `api_address` | string | Public IP address embedded in the client config |
+| `enc_type` | string | Encryption type: `"eccp256mix"` or `"sslmix"` |
+| `mix_client_app_name` | string | Client application display name |
+| `custom_local_address` | string | Local proxy address override, empty if auto |
+| `notify_text` | string | Connection notification message |
+| `domain` | string | TLS domain name (sslmix only) |
+| `cert_mode` | string | Certificate mode: `"auto"` or `"manual"` |
+
+---
+
+## `POST /api/notifyTunnelEncryptedApi`
+
+Pushes an update notification to all mining clients currently connected to the specified tunnel port. Use this after modifying tunnel settings to prompt clients to re-fetch their configuration.
+
+**Auth:** Admin
+
+**Request body (form)**
+
+<ParamField body="listenPort" type="string" required>
+  The tunnel listen port whose connected clients should receive the notification.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+## `POST /api/execTunnelEncryptedCmd`
+
+Executes a command on a specific connected tunnel client, identified by its UUID. The UUID is obtained from the tunnel client list in the admin panel.
+
+**Auth:** Admin
+
+**Request body (form)**
+
+<ParamField body="UUID" type="string" required>
+  The unique identifier of the target tunnel client, retrieved from the tunnel client list.
+</ParamField>
+
+<ParamField body="Cmd" type="string" required>
+  The command string to execute on the remote tunnel client.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+## Client config file downloads
+
+<Note>
+  Client config file downloads do not require authentication. Miners can download them directly using the URLs below without a login token or API key. This is intentional — mining rigs need to fetch their configuration without an admin session.
+</Note>
+
+### `GET /download/ecc_p256_mix.conf`
+
+Downloads the ECC P256 Mix client configuration file. Miners running a compatible tunnel client load this file to connect to the ECC-encrypted tunnel port.
+
+**Auth:** None
+
+**Example**
+
+```bash
+curl http://your-server:9101/download/ecc_p256_mix.conf -o ecc_p256_mix.conf
+```
+
+---
+
+### `GET /download/ssl_mix.conf`
+
+Downloads the SSL Mix client configuration file. If the file does not exist on disk, FXMinerProxy auto-generates one from the current `sslmix` tunnel configuration before serving it.
+
+**Auth:** None
+
+**Example**
+
+```bash
+curl http://your-server:9101/download/ssl_mix.conf -o ssl_mix.conf
+```
+
+---
+
+### `POST /api/uploadCertificate`
+
+Uploads an SSL/TLS certificate file to the server for use with `sslmix` tunnel ports configured with `CertMode: "manual"`.
+
+**Auth:** Admin (secondary password required)
+
+**Request body (multipart form)**
+
+<ParamField body="file" type="file" required>
+  The certificate file to upload (PEM format).
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```

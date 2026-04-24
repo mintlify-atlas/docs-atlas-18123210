@@ -1,0 +1,583 @@
+---
+title: 'Proxy port management API endpoints'
+description: 'Create, configure, toggle, and delete mining proxy ports. Covers batch update, flight sheet import, and TCP port forwarding (net swap) operations.'
+---
+
+These endpoints let you create, configure, toggle, and delete mining proxy ports programmatically — the same operations available through the admin panel. A proxy port accepts incoming miner connections and forwards traffic to a target pool, optionally applying fee deduction along the way.
+
+---
+
+## Core proxy CRUD
+
+### `POST /api/proxyInfoAdd`
+
+Adds a new proxy port. After creation, miners can connect to the configured listen port and the system forwards their traffic to the target pool.
+
+**Auth:** Admin + secondary password
+
+**Request body (JSON)**
+
+<ParamField body="coin_type" type="string" required>
+  Coin type to proxy, for example `"BTC"` or `"KAS"`.
+</ParamField>
+
+<ParamField body="transit.listen_port" type="integer" required>
+  Local port number for miners to connect to.
+</ParamField>
+
+<ParamField body="transit.target_address" type="string" required>
+  Target pool address in `host:port` format, for example `"btc.f2pool.com:3333"`.
+</ParamField>
+
+<ParamField body="transit.backup_target_address" type="string">
+  Backup pool address used when the primary target is unreachable.
+</ParamField>
+
+<ParamField body="transit.nick_name" type="string">
+  Display name for this proxy port in the panel.
+</ParamField>
+
+<ParamField body="transit.is_run" type="boolean">
+  Whether the proxy is currently running.
+</ParamField>
+
+<ParamField body="connect_method" type="string">
+  Connection protocol. One of `"stratum+tcp"`, `"stratum+ssl"`, `"eccp256mix"`, or `"ssl+mix"`.
+</ParamField>
+
+<ParamField body="is_open" type="boolean">
+  Enable or disable this proxy port.
+</ParamField>
+
+<ParamField body="is_pay" type="boolean">
+  Enable fee deduction for this proxy.
+</ParamField>
+
+<ParamField body="fee_algorithm" type="integer">
+  Fee algorithm selector. `0` = default algorithm.
+</ParamField>
+
+<ParamField body="is_identical_pool" type="boolean">
+  Set to `true` when the fee pool address is the same as the target pool address (same-pool mode).
+</ParamField>
+
+<ParamField body="is_fast_response" type="boolean">
+  Enable fast response mode for lower latency.
+</ParamField>
+
+<ParamField body="is_front_proxy" type="boolean">
+  Enable front proxy mode (upstream proxy chaining).
+</ParamField>
+
+**Example request body**
+
+```json
+{
+  "coin_type": "BTC",
+  "transit": {
+    "listen_port": 14001,
+    "target_address": "btc.f2pool.com:3333",
+    "nick_name": "F2Pool Main"
+  },
+  "connect_method": "stratum+tcp",
+  "is_open": true,
+  "is_pay": true
+}
+```
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "Added successfully"
+}
+```
+
+---
+
+### `DELETE /api/proxyInfoDelete`
+
+Deletes the proxy at the specified port. All miners connected to this port will be disconnected immediately.
+
+**Auth:** Admin + secondary password
+
+**Query parameters**
+
+<ParamField query="Port" type="string" required>
+  Port number of the proxy to delete, for example `"14001"`.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `POST /api/proxyInfoModify/:queryPort`
+
+Replaces the full configuration of an existing proxy port. Pass the complete proxy config object — the existing configuration is fully overwritten.
+
+**Auth:** Admin + secondary password
+
+**Path parameters**
+
+<ParamField path="queryPort" type="string" required>
+  The current port number of the proxy to modify.
+</ParamField>
+
+**Request body (JSON)**
+
+Same fields as [`POST /api/proxyInfoAdd`](#post-apiproxyinfoadd).
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `POST /api/proxyInfoSwitch/:queryPort`
+
+Toggles a proxy port on or off without changing any other configuration.
+
+**Auth:** Admin
+
+**Path parameters**
+
+<ParamField path="queryPort" type="string" required>
+  Port number of the proxy to toggle.
+</ParamField>
+
+**Request body (Form)**
+
+<ParamField body="isOpen" type="string" required>
+  `"true"` to enable the proxy, `"false"` to disable it.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `POST /api/proxyInfoPortModify/:queryPort`
+
+Changes only the listen port number of an existing proxy. All other configuration is preserved. Miners must reconnect to the new port after this change.
+
+**Auth:** Admin + secondary password
+
+**Path parameters**
+
+<ParamField path="queryPort" type="string" required>
+  The current port number of the proxy.
+</ParamField>
+
+**Request body (Form)**
+
+<ParamField body="newPort" type="string" required>
+  The new port number, for example `"14002"`.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+## Query endpoints
+
+### `GET /api/proxyPoolInfo`
+
+Returns the list of configured proxy ports. Supports optional filtering by coin, connection method, and nickname.
+
+**Auth:** Login (visitor or admin)
+
+<Note>
+  When accessed with a visitor account, sensitive fields such as wallet addresses and fee configurations are masked in the response.
+</Note>
+
+**Query parameters**
+
+<ParamField query="coinType" type="string">
+  Filter by coin type, for example `"BTC"`.
+</ParamField>
+
+<ParamField query="connectMethod" type="string">
+  Filter by connection method. One of `"tcp"`, `"ssl"`, `"eccp256mix"`, or `"sslmix"`.
+</ParamField>
+
+<ParamField query="nickName" type="string">
+  Filter by proxy nickname.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": { ... }
+}
+```
+
+---
+
+### `GET /api/proxyPoolInfoByPort/:coinType`
+
+Returns the full configuration and status for a single proxy, identified by coin type and port number.
+
+**Auth:** Login (visitor or admin)
+
+**Path parameters**
+
+<ParamField path="coinType" type="string" required>
+  Coin type, for example `"BTC"`.
+</ParamField>
+
+**Query parameters**
+
+<ParamField query="queryPort" type="string" required>
+  Port number of the proxy to retrieve.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": { ... }
+}
+```
+
+---
+
+### `GET /api/proxyPoolHistoryInfo`
+
+Returns the 6-hour hashrate history chart data for a single proxy port.
+
+**Auth:** Login (visitor or admin)
+
+**Query parameters**
+
+<ParamField query="coinType" type="string" required>
+  Coin type, for example `"BTC"`.
+</ParamField>
+
+<ParamField query="port" type="string" required>
+  Port number of the proxy.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "Query successful",
+  "data": { ... }
+}
+```
+
+---
+
+### `GET /api/getProxyCount`
+
+Returns the count of currently active proxy ports. No authentication is required.
+
+**Auth:** None
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "count": 5
+}
+```
+
+---
+
+## Batch operations
+
+### `POST /api/proxyInfoBatchUpdate`
+
+Batch-imports or updates proxy configurations for a specific coin type.
+
+**Auth:** Admin + secondary password
+
+<Warning>
+  Setting `isCoverAndAdd=true` deletes **all** existing proxy configurations for the specified coin before importing the new set. This operation is irreversible.
+</Warning>
+
+**Query parameters**
+
+<ParamField query="coinType" type="string" required>
+  Coin type to update, for example `"BTC"`.
+</ParamField>
+
+<ParamField query="isCoverAndAdd" type="string">
+  Set to `"true"` to delete all existing proxies for the coin and replace them with the new set. Set to `"false"` (or omit) to update only ports that already exist.
+</ParamField>
+
+**Request body (JSON)**
+
+<ParamField body="user_pool_cfg" type="array" required>
+  Array of proxy configuration objects. Each element has the same structure as the `POST /api/proxyInfoAdd` request body.
+</ParamField>
+
+**Example request body**
+
+```json
+{
+  "user_pool_cfg": [
+    {
+      "coin_type": "BTC",
+      "transit": {
+        "listen_port": 14001,
+        "target_address": "btc.f2pool.com:3333"
+      },
+      "connect_method": "stratum+tcp",
+      "is_open": true
+    }
+  ]
+}
+```
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `POST /api/flightSheetSetAllCoinProxyInfo`
+
+Replaces all proxy and net swap configurations for every coin in a single call. Typically used to apply a complete flight sheet configuration.
+
+**Auth:** Admin + secondary password
+
+<Note>
+  The system automatically restarts 3 seconds after a successful response to apply the new configuration. Connected miners will be briefly disconnected during the restart.
+</Note>
+
+**Request body (JSON)**
+
+<ParamField body="user_pool_cfg" type="array" required>
+  Array of proxy configuration objects. Same structure as `POST /api/proxyInfoAdd`.
+</ParamField>
+
+<ParamField body="net_swaps_cfg" type="array">
+  Array of net swap (TCP forwarding) rules to apply alongside the proxy configs.
+</ParamField>
+
+**Example request body**
+
+```json
+{
+  "user_pool_cfg": [
+    {
+      "coin_type": "BTC",
+      "transit": {
+        "listen_port": 14001,
+        "target_address": "btc.f2pool.com:3333"
+      }
+    }
+  ],
+  "net_swaps_cfg": []
+}
+```
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `DELETE /api/flightSheetDelAllCoinProxyInfo`
+
+Deletes all proxy configurations across every coin. The system automatically restarts 3 seconds after success.
+
+**Auth:** Admin + secondary password
+
+<Note>
+  Like `POST /api/flightSheetSetAllCoinProxyInfo`, this triggers an automatic 3-second restart after the operation completes.
+</Note>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+## Net swap (TCP port forwarding)
+
+Net swaps provide general-purpose TCP port forwarding that is not specific to any mining protocol. Use them to forward arbitrary TCP traffic through the proxy server.
+
+### `POST /api/addNetSwap`
+
+Adds a TCP port forwarding rule.
+
+**Auth:** Admin
+
+**Request body (JSON)**
+
+<ParamField body="method" type="string" required>
+  Connection method, for example `"tcp"`.
+</ParamField>
+
+<ParamField body="note_name" type="string" required>
+  A descriptive label for this forwarding rule.
+</ParamField>
+
+<ParamField body="port" type="integer" required>
+  Local port number to listen on.
+</ParamField>
+
+<ParamField body="address" type="string" required>
+  Target address in `host:port` format, for example `"1.2.3.4:3333"`.
+</ParamField>
+
+**Example request body**
+
+```json
+{
+  "method": "tcp",
+  "note_name": "Pool forward",
+  "port": 15000,
+  "address": "btc.f2pool.com:3333"
+}
+```
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `GET /api/getNetSwapInfo`
+
+Returns a list of all configured net swap rules, including the current active connection count for each.
+
+**Auth:** Admin
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": [
+    {
+      "method": "tcp",
+      "note_name": "Pool forward",
+      "port": 15000,
+      "address": "1.2.3.4:3333",
+      "conn_cnt": 10
+    }
+  ]
+}
+```
+
+---
+
+### `POST /api/modifyNetSwap/:modifyPort`
+
+Modifies an existing net swap rule. Identified by the current port number.
+
+**Auth:** Admin
+
+**Path parameters**
+
+<ParamField path="modifyPort" type="string" required>
+  The current port number of the net swap rule to modify.
+</ParamField>
+
+**Request body (JSON)**
+
+Same fields as `POST /api/addNetSwap`. The `port` field in the body sets the new port number (which can be the same as the current one).
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `DELETE /api/delNetSwap/:delPort`
+
+Deletes the net swap rule at the specified port.
+
+**Auth:** Admin
+
+**Path parameters**
+
+<ParamField path="delPort" type="string" required>
+  Port number of the net swap rule to delete.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `GET /download/proxy_config`
+
+Downloads the proxy configuration for a specified coin as a JSON file. The downloaded file can be imported into another FXMinerProxy instance.
+
+**Auth:** Admin
+
+**Query parameters**
+
+<ParamField query="coinType" type="string" required>
+  Coin type to export configuration for, for example `"BTC"`.
+</ParamField>
+
+**Response**
+
+Returns a binary JSON file download.

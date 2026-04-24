@@ -1,0 +1,377 @@
+---
+title: 'Statistics and logs API endpoints'
+description: 'Retrieve aggregated hashrate, miner counts, historical panel data, system logs, and coin-level log snapshots powering the FXMinerProxy dashboard charts.'
+---
+
+These endpoints return aggregated hashrate, miner counts, historical data, and system logs — powering the dashboard charts and data tables in the admin panel. Statistics endpoints are available to all logged-in users; log management endpoints require admin access.
+
+---
+
+## Statistics
+
+### `GET /api/statistical`
+
+Returns panel statistics. When `coinType` is omitted, the response contains a summary across all coins. When `coinType` is provided, the response contains detailed statistics for that specific coin.
+
+**Auth:** Login (visitor or admin)
+
+**Query parameters**
+
+<ParamField query="coinType" type="string">
+  Coin name, for example `"BTC"`. Omit to return a summary across all coins.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": { ... }
+}
+```
+
+---
+
+### `GET /api/statisticalNotContainCoin`
+
+Returns summary statistics without breaking data down by coin type. Use this when you need panel-wide aggregates and do not need per-coin details.
+
+**Auth:** Login (visitor or admin)
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "query successful",
+  "data": { ... }
+}
+```
+
+---
+
+### `GET /api/workerKernelNameCntStatistical`
+
+Returns a count of connected workers grouped by kernel (mining software) name for a given coin. Useful for understanding the software distribution across your miner fleet.
+
+**Auth:** Login (visitor or admin)
+
+**Query parameters**
+
+<ParamField query="coinType" type="string" required>
+  Coin name to query worker kernel distribution for, for example `"KAS"`.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "query successful",
+  "data": {
+    "lolMiner": 50,
+    "TeamRedMiner": 30,
+    "BzMiner": 20
+  }
+}
+```
+
+Each key in `data` is a kernel (mining software) name and the value is the count of workers using that kernel.
+
+---
+
+### `GET /api/statisticalPanelHistory`
+
+Returns historical panel statistics for a specific date. Data includes hashrate trends, worker counts, and other dashboard metrics over the course of that day.
+
+**Auth:** Login (visitor or admin)
+
+**Query parameters**
+
+<ParamField query="date" type="string" required>
+  Date to query in `YYYY-MM-DD` format, for example `"2024-03-10"`.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": { ... }
+}
+```
+
+---
+
+## System logs
+
+### `GET /api/getStateLog`
+
+Returns paginated system state log entries.
+
+**Auth:** Admin
+
+**Query parameters**
+
+<ParamField query="cmd" type="string" required>
+  Command type string that controls the log query behavior.
+</ParamField>
+
+<ParamField query="index" type="string" required>
+  Page number, starting from `"1"`.
+</ParamField>
+
+<ParamField query="pagesSize" type="string" required>
+  Number of log lines to return per page.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": { ... }
+}
+```
+
+---
+
+### `POST /api/logCtl`
+
+Controls system log recording. You can start logging, stop logging, or delete all existing log files.
+
+**Auth:** Admin
+
+**Request body (form)**
+
+<ParamField body="operate" type="string" required>
+  The operation to perform. Accepted values:
+  - `"open"` — start logging
+  - `"close"` — stop logging
+  - `"clear"` — delete all log files
+</ParamField>
+
+<Warning>
+  Using `"clear"` permanently deletes all log files. This cannot be undone. Download log files before clearing if you need to retain them.
+</Warning>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `GET /api/getLogItemCnt`
+
+Returns the total number of log lines and the total number of pages available, based on a default page size.
+
+**Auth:** Admin
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": {
+    "count": 1200,
+    "pages": 12
+  }
+}
+```
+
+| Field | Type | Description |
+|---|---|---|
+| `count` | integer | Total number of log lines |
+| `pages` | integer | Total number of pages |
+
+---
+
+## Coin log snapshots
+
+Coin log snapshots capture the current connection state for a coin at a point in time. They are useful for diagnosing pool connectivity issues or auditing proxy behavior.
+
+---
+
+### `GET /api/coinLogCreate`
+
+Creates a log snapshot for a specified coin. The snapshot saves the current proxy state for later analysis.
+
+**Auth:** Admin
+
+**Query parameters**
+
+<ParamField query="coinType" type="string" required>
+  Coin name to snapshot, for example `"BTC"`.
+</ParamField>
+
+<ParamField query="logType" type="string" required>
+  Log type identifier that categorizes the snapshot.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `GET /api/coinLogPingCreate`
+
+Creates a ping test log from the proxy to a specified pool address for a given coin and listen port. Use this to diagnose connectivity latency between the proxy and a target pool.
+
+**Auth:** Admin
+
+**Query parameters**
+
+<ParamField query="coinType" type="string" required>
+  Coin name, for example `"KAS"`.
+</ParamField>
+
+<ParamField query="poolAddress" type="string" required>
+  Target pool address in `host:port` format, for example `"pool.example.com:3333"`.
+</ParamField>
+
+<ParamField query="listenPort" type="string" required>
+  The local proxy listen port associated with this test.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+### `GET /api/getCoinLogList`
+
+Returns a list of available log snapshots for a specified coin and log type. Each entry in the list corresponds to one call to `coinLogCreate` or `coinLogPingCreate`.
+
+**Auth:** Admin
+
+**Query parameters**
+
+<ParamField query="coinType" type="string" required>
+  Coin name to list snapshots for.
+</ParamField>
+
+<ParamField query="logType" type="string" required>
+  Log type identifier to filter by.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": [
+    { "time": "1710000000", "..." }
+  ]
+}
+```
+
+---
+
+### `GET /api/viewCoinLog`
+
+Returns the content of a specific log snapshot identified by coin, time mark, and log type.
+
+**Auth:** Admin
+
+**Query parameters**
+
+<ParamField query="coinType" type="string" required>
+  Coin name.
+</ParamField>
+
+<ParamField query="time" type="string" required>
+  Log time mark returned by the `getCoinLogList` endpoint.
+</ParamField>
+
+<ParamField query="logType" type="string" required>
+  Log type identifier.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "data": "... log content ..."
+}
+```
+
+---
+
+### `DELETE /api/delCoinLog`
+
+Deletes a log snapshot. Pass `ops` to perform a batch delete operation.
+
+**Auth:** Admin
+
+**Query parameters**
+
+<ParamField query="coinType" type="string" required>
+  Coin name.
+</ParamField>
+
+<ParamField query="time" type="string">
+  Log time mark of the snapshot to delete. Defaults to `"0"` when omitted.
+</ParamField>
+
+<ParamField query="logType" type="string" required>
+  Log type identifier.
+</ParamField>
+
+<ParamField query="ops" type="string">
+  Optional operation flag for batch delete scenarios.
+</ParamField>
+
+**Response**
+
+```json
+{
+  "status": "ok",
+  "info": "..."
+}
+```
+
+---
+
+## Log file downloads
+
+These endpoints return binary file downloads rather than JSON responses. Authenticate with an admin session and open the URL in a browser or use a tool like `curl` with the `Authorization` header.
+
+### `GET /download/run.log`
+
+Downloads the system run log file. The specific file returned is selected based on the current language setting.
+
+**Auth:** Admin
+
+**Response:** Binary file download
+
+---
+
+### `GET /download/error.log`
+
+Downloads the runtime error log file.
+
+**Auth:** Admin
+
+**Response:** Binary file download
+
+<Tip>
+  Download error logs before calling `POST /api/logCtl` with `"clear"` if you need to retain historical error information.
+</Tip>

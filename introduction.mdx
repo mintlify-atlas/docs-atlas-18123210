@@ -1,0 +1,73 @@
+---
+title: "What is FXMinerProxy"
+description: "FXMinerProxy is an open-source cryptocurrency mining pool proxy built in Go, supporting 25+ coins with optional fee deduction and a web-based admin panel."
+---
+
+FXMinerProxy is a high-performance mining pool proxy server written in Go. It sits between your miners and the upstream pool: miners connect to FXMinerProxy on a local port, and the proxy forwards their work to the target mining pool. Along the way, FXMinerProxy can optionally redirect a configurable percentage of hashrate to a separate wallet as a development or operator fee — a process commonly called "fee deduction" or "hashrate skimming." A built-in web admin panel lets you manage proxy ports, monitor connections, and review real-time logs without touching config files.
+
+<CardGroup cols={2}>
+  <Card title="Install on Linux" icon="linux" href="/quickstart-linux">
+    One-command installation for CentOS, Debian, and Ubuntu with a guided management menu.
+  </Card>
+  <Card title="Install on Windows" icon="windows" href="/quickstart-windows">
+    Download, extract, and launch on Windows 8+ or Windows Server 2012 in minutes.
+  </Card>
+  <Card title="Proxy Setup" icon="network-wired" href="/configuration/proxy-setup">
+    Configure ports, upstream pools, and worker routing for each supported coin.
+  </Card>
+  <Card title="Fee Deduction" icon="percent" href="/configuration/fee-deduction">
+    Set up hashrate skimming to a separate wallet with per-coin and per-port control.
+  </Card>
+</CardGroup>
+
+## How It Works
+
+Miners point their mining software at the FXMinerProxy host and port instead of the upstream pool directly. FXMinerProxy accepts the stratum connection, authenticates the worker, and relays all work to the real pool. When fee deduction is enabled, a small fraction of share submissions are transparently redirected to a fee wallet — the miner's software sees no difference in behavior.
+
+```
+Miner → FXMinerProxy (local port) → Target Pool
+                    ↓ (optional)
+              Fee wallet pool
+```
+
+This architecture means you can run a single proxy for hundreds or thousands of miners on your local network, reducing direct connections to the upstream pool and centralizing monitoring in one dashboard.
+
+## Supported Coins
+
+FXMinerProxy supports a broad and growing list of coins. The following are confirmed in the current release:
+
+`BTC` `LTC` `ZEC` `ETC` `ETHW` `ETHF` `RVN` `CFX` `BEAM` `ERGO` `BTG` `AE` `FLUX` `FIRO` `NEOXA` `XMR` `KASPA` `GRIN` `KDA` `DASH` `CKB` `RXD` `ZIL` `ETHW_ZIL` `ETHF_ZIL` `ETC_ZIL` `ZEN` `NEXA` `HNS` `BCH` `IRON`
+
+Coin support is updated continuously. Install the software and check the admin panel for the latest list.
+
+## Server Sizing
+
+FXMinerProxy is efficient — each connected miner uses approximately 100 KB–150 KB of RAM. Use the table below to size your proxy server:
+
+| Miners | CPU | RAM | Bandwidth |
+| --- | --- | --- | --- |
+| n &lt; 200 | 1 core | 1 GB | 2 Mbps |
+| 200 – 500 | 1 core | 2 GB | 4 Mbps |
+| 500 – 1,000 | 2 cores | 2 GB | 10 Mbps |
+| 1,000 – 5,000 | 2 cores | 4 GB | 50 Mbps |
+| 5,000 – 10,000 | 4 cores | 6 GB | 300 Mbps |
+| &gt; 10,000 | 8 cores | 16 GB | 500 Mbps |
+
+## Development Fee
+
+FXMinerProxy charges a small development fee based on the number of active miners. Fee deduction activation requires more than 200 connected miners.
+
+| Miners | Fee |
+| --- | --- |
+| Personal use | 0% |
+| Default (unactivated) | 0.2% |
+| 200 – 1,000 (after activation) | 0.18% |
+| 1,000 – 5,000 (after activation) | 0.15% |
+| 5,000 – 10,000 (after activation) | 0.1% |
+| &gt; 10,000 (after activation) | 0.05% |
+
+## Disclaimer
+
+<Note>
+  FXMinerProxy is provided for technical purposes only and is not operated for profit. The software operates in compliance with the laws of the jurisdiction where the server is hosted. **Users are solely responsible for ensuring their use of this software complies with all applicable local laws and regulations.** By using FXMinerProxy, you confirm that you are not a resident of any country subject to relevant international sanctions (including Mainland China, Cuba, Iran, North Korea, Syria, and Russia). The developers and maintainers accept no liability for losses arising from use of this software.
+</Note>
